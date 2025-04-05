@@ -9,9 +9,8 @@ import { supabase } from "@/integrations/supabase/client";
 
 type Patient = {
   id: string;
-  first_name?: string;
-  last_name?: string;
-  name?: string;
+  first_name: string;
+  last_name: string;
   phone?: string;
 };
 
@@ -34,6 +33,7 @@ const fetchTodayAppointments = async (): Promise<Appointment[]> => {
   tomorrow.setDate(tomorrow.getDate() + 1);
   
   try {
+    // First, fetch appointments for today
     const { data, error } = await supabase
       .from('appointments')
       .select(`
@@ -57,7 +57,7 @@ const fetchTodayAppointments = async (): Promise<Appointment[]> => {
       
       const { data: patientsData, error: patientsError } = await supabase
         .from('patients')
-        .select('id, first_name, last_name')
+        .select('id, first_name, last_name, phone')
         .in('id', patientIds);
       
       if (patientsError) {
@@ -135,10 +135,12 @@ export function AppointmentsList() {
 
   const getPatientName = (appointment: Appointment) => {
     if (!appointment.patient) return "Unknown Patient";
-    if (appointment.patient.name) return appointment.patient.name;
+    
+    // Use first_name and last_name from the patient object
     if (appointment.patient.first_name && appointment.patient.last_name) {
       return `${appointment.patient.first_name} ${appointment.patient.last_name}`;
     }
+    
     return "Unknown Patient";
   };
 
