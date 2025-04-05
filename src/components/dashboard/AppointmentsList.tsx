@@ -11,7 +11,7 @@ type Patient = {
   id: string;
   first_name: string;
   last_name: string;
-  phone?: string;
+  contact_number?: string; // Changed from phone to contact_number
 };
 
 type Appointment = {
@@ -60,7 +60,7 @@ const fetchTodayAppointments = async (): Promise<Appointment[]> => {
     
     const { data: patientsData, error: patientsError } = await supabase
       .from('patients')
-      .select('id, first_name, last_name, phone')
+      .select('id, first_name, last_name, contact_number') // Changed from 'phone' to 'contact_number'
       .in('id', patientIds);
     
     if (patientsError) {
