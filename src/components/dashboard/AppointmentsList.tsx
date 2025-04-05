@@ -42,13 +42,7 @@ const fetchTodayAppointments = async (): Promise<Appointment[]> => {
         appointment_type,
         doctor_name,
         status,
-        patient_id,
-        patient:patient_id (
-          id, 
-          first_name,
-          last_name,
-          phone
-        )
+        patient_id
       `)
       .gte('appointment_date', today.toISOString())
       .lt('appointment_date', tomorrow.toISOString())
@@ -56,6 +50,33 @@ const fetchTodayAppointments = async (): Promise<Appointment[]> => {
       .limit(5);
     
     if (error) throw error;
+    
+    // If we successfully got appointments, fetch the related patient data
+    if (data && data.length > 0) {
+      const patientIds = data.map(appointment => appointment.patient_id);
+      
+      const { data: patientsData, error: patientsError } = await supabase
+        .from('patients')
+        .select('id, first_name, last_name')
+        .in('id', patientIds);
+      
+      if (patientsError) {
+        console.error('Error fetching patient data:', patientsError);
+        // Return appointments without patient data if there's an error
+        return data as Appointment[];
+      }
+      
+      // Map patient data to appointments
+      const appointmentsWithPatients = data.map(appointment => {
+        const patient = patientsData?.find(p => p.id === appointment.patient_id);
+        return {
+          ...appointment,
+          patient: patient || undefined
+        };
+      });
+      
+      return appointmentsWithPatients as Appointment[];
+    }
     
     return data as Appointment[];
   } catch (error) {
