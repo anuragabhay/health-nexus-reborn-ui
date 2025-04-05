@@ -1,112 +1,156 @@
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
-import { Edit, Trash } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { format } from 'date-fns';
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
+import { supabase } from "@/integrations/supabase/client";
 
-const MOCK_PATIENTS = [
-  {
-    id: "P-12345",
-    name: "William Zekas",
-    age: 34,
-    country: "Singapore",
-    gender: "Male",
-  },
-  {
-    id: "P-12347",
-    name: "Thomas Shelby",
-    age: 31,
-    country: "USA",
-    gender: "Male",
-  },
-  {
-    id: "P-12348",
-    name: "Bobby Singer",
-    age: 54,
-    country: "India",
-    gender: "Male",
-  },
-  {
-    id: "P-12349",
-    name: "Jane Foster",
-    age: 28,
-    country: "UK",
-    gender: "Female",
-  },
-  {
-    id: "P-12350",
-    name: "Priya Sharma",
-    age: 42,
-    country: "India",
-    gender: "Female",
-  },
-];
+type Patient = {
+  id: string;
+  first_name?: string;
+  last_name?: string;
+  name?: string;
+  gender?: string;
+  phone?: string;
+  email?: string;
+  created_at: string;
+};
+
+const fetchRecentPatients = async () => {
+  const { data, error } = await supabase
+    .from('patients')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(5);
+  
+  if (error) throw error;
+  return data;
+};
 
 export function RecentPatients() {
-  function getInitials(name: string) {
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("");
-  }
+  const { data: patients, isLoading, error } = useQuery({
+    queryKey: ['recentPatients'],
+    queryFn: fetchRecentPatients,
+    refetchInterval: 60000, // Refetch every minute
+  });
+
+  const [realTimePatients, setRealTimePatients] = useState<Patient[]>([]);
   
+  useEffect(() => {
+    if (patients) {
+      setRealTimePatients(patients);
+    }
+  }, [patients]);
+  
+  // Setup realtime subscription
+  useEffect(() => {
+    const channel = supabase
+      .channel('patients-changes')
+      .on('postgres_changes', 
+        { 
+          event: '*', 
+          schema: 'public', 
+          table: 'patients' 
+        }, 
+        async () => {
+          // Refetch the data on any change
+          const { data: refreshedPatients } = await supabase
+            .from('patients')
+            .select('*')
+            .order('created_at', { ascending: false })
+            .limit(5);
+            
+          if (refreshedPatients) {
+            setRealTimePatients(refreshedPatients);
+          }
+        }
+      )
+      .subscribe();
+      
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
+  
+  const getPatientName = (patient: Patient) => {
+    if (patient.name) return patient.name;
+    if (patient.first_name && patient.last_name) {
+      return `${patient.first_name} ${patient.last_name}`;
+    }
+    return "Unknown Patient";
+  };
+  
+  if (isLoading) {
+    return (
+      <Card className="p-4">
+        <p className="text-center text-muted-foreground">Loading patient data...</p>
+      </Card>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card className="p-4">
+        <p className="text-center text-red-500">Failed to load patient data</p>
+      </Card>
+    );
+  }
+
+  if (!realTimePatients || realTimePatients.length === 0) {
+    return (
+      <Card className="p-4">
+        <p className="text-center text-muted-foreground">No patients found</p>
+      </Card>
+    );
+  }
+
   return (
     <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base font-medium">Latest Patients</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="table-header">ID</TableHead>
-              <TableHead className="table-header">Name</TableHead>
-              <TableHead className="table-header">Age</TableHead>
-              <TableHead className="table-header">Country</TableHead>
-              <TableHead className="table-header">Gender</TableHead>
-              <TableHead className="table-header">Actions</TableHead>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Gender</TableHead>
+            <TableHead>Contact</TableHead>
+            <TableHead>Registered On</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {realTimePatients.map((patient) => (
+            <TableRow key={patient.id}>
+              <TableCell className="font-medium">
+                {getPatientName(patient)}
+              </TableCell>
+              <TableCell>
+                {patient.gender ? (
+                  <Badge 
+                    variant="outline" 
+                    className={patient.gender.toLowerCase() === 'female' 
+                      ? 'bg-pink-500/10 text-pink-500'
+                      : patient.gender.toLowerCase() === 'male'
+                        ? 'bg-blue-500/10 text-blue-500' 
+                        : 'bg-purple-500/10 text-purple-500'}
+                  >
+                    {patient.gender}
+                  </Badge>
+                ) : (
+                  '—'
+                )}
+              </TableCell>
+              <TableCell>
+                {patient.phone || patient.email || '—'}
+              </TableCell>
+              <TableCell>
+                {patient.created_at 
+                  ? format(new Date(patient.created_at), 'dd/MM/yyyy') 
+                  : '—'}
+              </TableCell>
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {MOCK_PATIENTS.map((patient) => (
-              <TableRow key={patient.id} className="table-row">
-                <TableCell className="table-cell">{patient.id}</TableCell>
-                <TableCell className="table-cell">
-                  <div className="flex items-center gap-2">
-                    <Avatar className="h-8 w-8">
-                      <AvatarFallback className="text-xs">
-                        {getInitials(patient.name)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span>{patient.name}</span>
-                  </div>
-                </TableCell>
-                <TableCell className="table-cell">{patient.age}</TableCell>
-                <TableCell className="table-cell">{patient.country}</TableCell>
-                <TableCell className="table-cell">{patient.gender}</TableCell>
-                <TableCell className="table-cell">
-                  <div className="flex gap-2">
-                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                      <Trash className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
+          ))}
+        </TableBody>
+      </Table>
     </Card>
   );
 }

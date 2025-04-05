@@ -1,193 +1,191 @@
 
-import { useState } from "react";
-import { 
-  Table, 
-  TableBody, 
-  TableCell, 
-  TableHead, 
-  TableHeader, 
-  TableRow,
-} from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
+import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { format } from 'date-fns';
 import { Badge } from "@/components/ui/badge";
-import { Eye } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
+import { Card } from "@/components/ui/card";
+import { supabase } from "@/integrations/supabase/client";
 
-const MOCK_APPOINTMENTS = [
-  {
-    id: "101",
-    patient: "Sara Stalin",
-    condition: "Fever",
-    doctor: "Dr. Ryan Sylla",
-    date: "2025-04-05",
-    time: "07:20 AM",
-    contact: "+44 832 283 2811",
-    status: "Accepted",
-    notes: "Patient complaining of high fever and body ache since 2 days.",
-  },
-  {
-    id: "102",
-    patient: "Winnie John",
-    condition: "Allergies",
-    doctor: "Dr. James",
-    date: "2025-04-05",
-    time: "08:14 AM",
-    contact: "+44 897 356 8419",
-    status: "Waiting",
-    notes: "Seasonal allergy symptoms, needs prescription refill.",
-  },
-  {
-    id: "103",
-    patient: "Alicia Smith",
-    condition: "Mononucleosis",
-    doctor: "Dr. Anderson",
-    date: "2025-04-05",
-    time: "08:35 AM",
-    contact: "+44 811 345 6441",
-    status: "Waiting",
-    notes: "Follow-up appointment for mono treatment.",
-  },
-  {
-    id: "104",
-    patient: "David Warner",
-    condition: "Headaches",
-    doctor: "Dr. Emily Carter",
-    date: "2025-04-05",
-    time: "08:50 AM",
-    contact: "+44 987 332 8911",
-    status: "Accepted",
-    notes: "Recurring migraines, needs evaluation and new medication.",
-  },
-  {
-    id: "105",
-    patient: "Vichy Stan",
-    condition: "Conjunctivitis",
-    doctor: "Dr. Michael Patel",
-    date: "2025-04-05",
-    time: "09:10 AM",
-    contact: "+44 789 823 0011",
-    status: "Waiting",
-    notes: "Red eye, tearing, and discharge from left eye since yesterday.",
-  },
-];
+type Appointment = {
+  id: string;
+  appointment_date: string;
+  appointment_type: string;
+  doctor_name: string;
+  status: string;
+  patient?: {
+    id: string;
+    name?: string;
+    first_name?: string;
+    last_name?: string;
+    phone?: string;
+  };
+};
+
+const fetchTodayAppointments = async () => {
+  // Get today's date range
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  
+  const { data, error } = await supabase
+    .from('appointments')
+    .select(`
+      id,
+      appointment_date,
+      appointment_type,
+      doctor_name,
+      status,
+      patient_id,
+      patients:patient_id (
+        id, 
+        name,
+        first_name,
+        last_name,
+        phone
+      )
+    `)
+    .gte('appointment_date', today.toISOString())
+    .lt('appointment_date', tomorrow.toISOString())
+    .order('appointment_date', { ascending: true })
+    .limit(5);
+  
+  if (error) throw error;
+  
+  return data.map(appointment => ({
+    ...appointment,
+    patient: appointment.patients
+  }));
+};
 
 export function AppointmentsList() {
-  const [viewAppointment, setViewAppointment] = useState<typeof MOCK_APPOINTMENTS[0] | null>(null);
+  const { data: appointments, isLoading, error } = useQuery({
+    queryKey: ['todayAppointments'],
+    queryFn: fetchTodayAppointments,
+    refetchInterval: 60000, // Refetch every minute
+  });
   
+  const [realTimeAppointments, setRealTimeAppointments] = useState<Appointment[]>([]);
+  
+  useEffect(() => {
+    if (appointments) {
+      setRealTimeAppointments(appointments);
+    }
+  }, [appointments]);
+  
+  // Setup realtime subscription
+  useEffect(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    
+    const channel = supabase
+      .channel('appointments-changes')
+      .on('postgres_changes', 
+        { 
+          event: '*', 
+          schema: 'public', 
+          table: 'appointments' 
+        }, 
+        async (payload) => {
+          // Refetch the data on any change
+          const { data: todayAppointments } = await fetchTodayAppointments();
+          if (todayAppointments) {
+            setRealTimeAppointments(todayAppointments);
+          }
+        }
+      )
+      .subscribe();
+      
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
+  const getPatientName = (appointment: Appointment) => {
+    if (!appointment.patient) return "Unknown Patient";
+    if (appointment.patient.name) return appointment.patient.name;
+    if (appointment.patient.first_name && appointment.patient.last_name) {
+      return `${appointment.patient.first_name} ${appointment.patient.last_name}`;
+    }
+    return "Unknown Patient";
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status?.toLowerCase()) {
+      case 'scheduled':
+        return 'bg-blue-500/10 text-blue-500 hover:bg-blue-500/20';
+      case 'completed':
+        return 'bg-green-500/10 text-green-500 hover:bg-green-500/20';
+      case 'cancelled':
+        return 'bg-red-500/10 text-red-500 hover:bg-red-500/20';
+      case 'no-show':
+        return 'bg-amber-500/10 text-amber-500 hover:bg-amber-500/20';
+      default:
+        return 'bg-gray-500/10 text-gray-500 hover:bg-gray-500/20';
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <Card className="p-4">
+        <p className="text-center text-muted-foreground">Loading appointments...</p>
+      </Card>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card className="p-4">
+        <p className="text-center text-red-500">Failed to load appointments</p>
+      </Card>
+    );
+  }
+
+  if (!realTimeAppointments || realTimeAppointments.length === 0) {
+    return (
+      <Card className="p-4">
+        <p className="text-center text-muted-foreground">No appointments scheduled for today</p>
+      </Card>
+    );
+  }
+
   return (
-    <>
+    <Card>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="table-header">ID</TableHead>
-            <TableHead className="table-header">Patient</TableHead>
-            <TableHead className="table-header">Condition</TableHead>
-            <TableHead className="table-header">Doctor</TableHead>
-            <TableHead className="table-header">Date/Time</TableHead>
-            <TableHead className="table-header">Status</TableHead>
-            <TableHead className="table-header">Action</TableHead>
+            <TableHead>Time</TableHead>
+            <TableHead>Patient</TableHead>
+            <TableHead>Type</TableHead>
+            <TableHead>Doctor</TableHead>
+            <TableHead>Status</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {MOCK_APPOINTMENTS.map((appointment) => (
-            <TableRow key={appointment.id} className="table-row">
-              <TableCell className="table-cell font-medium">#{appointment.id}</TableCell>
-              <TableCell className="table-cell">{appointment.patient}</TableCell>
-              <TableCell className="table-cell">{appointment.condition}</TableCell>
-              <TableCell className="table-cell">{appointment.doctor}</TableCell>
-              <TableCell className="table-cell">{`${appointment.date} | ${appointment.time}`}</TableCell>
-              <TableCell className="table-cell">
-                <Badge 
-                  className={
-                    appointment.status === "Accepted" ? "bg-green-500" :
-                    appointment.status === "Rejected" ? "bg-red-500" : "bg-purple-500"
-                  }
-                >
-                  {appointment.status}
-                </Badge>
+          {realTimeAppointments.map((appointment) => (
+            <TableRow key={appointment.id}>
+              <TableCell className="font-medium">
+                {appointment.appointment_date
+                  ? format(new Date(appointment.appointment_date), 'h:mm a')
+                  : '-'}
               </TableCell>
-              <TableCell className="table-cell">
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="h-8 w-8 p-0" 
-                  onClick={() => setViewAppointment(appointment)}
-                >
-                  <Eye className="h-4 w-4" />
-                </Button>
+              <TableCell>{getPatientName(appointment)}</TableCell>
+              <TableCell>{appointment.appointment_type || '-'}</TableCell>
+              <TableCell>{appointment.doctor_name || '-'}</TableCell>
+              <TableCell>
+                <Badge variant="outline" className={getStatusColor(appointment.status)}>
+                  {appointment.status || 'Unknown'}
+                </Badge>
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
-      
-      <Dialog open={!!viewAppointment} onOpenChange={() => setViewAppointment(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Appointment Details</DialogTitle>
-            <DialogDescription>
-              View the complete details of this appointment.
-            </DialogDescription>
-          </DialogHeader>
-          
-          {viewAppointment && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <h4 className="text-sm font-medium">Patient</h4>
-                  <p className="text-sm">{viewAppointment.patient}</p>
-                </div>
-                <div>
-                  <h4 className="text-sm font-medium">Doctor</h4>
-                  <p className="text-sm">{viewAppointment.doctor}</p>
-                </div>
-                <div>
-                  <h4 className="text-sm font-medium">Date</h4>
-                  <p className="text-sm">{viewAppointment.date}</p>
-                </div>
-                <div>
-                  <h4 className="text-sm font-medium">Time</h4>
-                  <p className="text-sm">{viewAppointment.time}</p>
-                </div>
-                <div>
-                  <h4 className="text-sm font-medium">Condition</h4>
-                  <p className="text-sm">{viewAppointment.condition}</p>
-                </div>
-                <div>
-                  <h4 className="text-sm font-medium">Status</h4>
-                  <Badge 
-                    className={
-                      viewAppointment.status === "Accepted" ? "bg-green-500" :
-                      viewAppointment.status === "Rejected" ? "bg-red-500" : "bg-purple-500"
-                    }
-                  >
-                    {viewAppointment.status}
-                  </Badge>
-                </div>
-                <div className="col-span-2">
-                  <h4 className="text-sm font-medium">Contact Information</h4>
-                  <p className="text-sm">{viewAppointment.contact}</p>
-                </div>
-                <div className="col-span-2">
-                  <h4 className="text-sm font-medium">Notes</h4>
-                  <p className="text-sm">{viewAppointment.notes}</p>
-                </div>
-              </div>
-            </div>
-          )}
-          
-          <DialogFooter>
-            <Button onClick={() => setViewAppointment(null)}>Close</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+    </Card>
   );
 }

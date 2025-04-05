@@ -1,58 +1,165 @@
 
-import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { supabase } from '@/integrations/supabase/client';
 
-const data = [
-  { name: "20", value: 1200 },
-  { name: "21", value: 1500 },
-  { name: "22", value: 2000 },
-  { name: "23", value: 1800 },
-  { name: "24", value: 2400 },
-  { name: "25", value: 2200 },
-  { name: "26", value: 1900 },
-];
+// Import the Chart component from shadcn UI
+import { Bar, BarChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "@/components/ui/chart";
+
+type MonthlyPatientData = {
+  month: string;
+  inpatients: number;
+  outpatients: number;
+};
+
+// Function to get the monthly patient statistics
+const fetchPatientStats = async (): Promise<MonthlyPatientData[]> => {
+  // Get current date and the date 6 months ago
+  const now = new Date();
+  const sixMonthsAgo = new Date();
+  sixMonthsAgo.setMonth(now.getMonth() - 5);
+  sixMonthsAgo.setDate(1);
+  
+  // Format the dates for the query
+  const startDate = sixMonthsAgo.toISOString();
+  
+  try {
+    // Get inpatient counts by month
+    const { data: inpatientData, error: inpatientError } = await supabase
+      .from('inpatients')
+      .select('admission_date')
+      .gte('admission_date', startDate);
+    
+    if (inpatientError) throw inpatientError;
+    
+    // Get outpatient counts by month
+    const { data: outpatientData, error: outpatientError } = await supabase
+      .from('outpatients') 
+      .select('visit_date')
+      .gte('visit_date', startDate);
+    
+    if (outpatientError) throw outpatientError;
+    
+    // Process data by month
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const monthlyData: { [key: string]: MonthlyPatientData } = {};
+    
+    // Initialize with zeros for last 6 months
+    for (let i = 0; i < 6; i++) {
+      const monthDate = new Date();
+      monthDate.setMonth(now.getMonth() - i);
+      const month = monthNames[monthDate.getMonth()];
+      const year = monthDate.getFullYear();
+      const key = `${month} ${year}`;
+      monthlyData[key] = { month: month, inpatients: 0, outpatients: 0 };
+    }
+    
+    // Count inpatients by month
+    if (inpatientData) {
+      inpatientData.forEach(record => {
+        if (record.admission_date) {
+          const date = new Date(record.admission_date);
+          const month = monthNames[date.getMonth()];
+          const year = date.getFullYear();
+          const key = `${month} ${year}`;
+          
+          if (monthlyData[key]) {
+            monthlyData[key].inpatients += 1;
+          }
+        }
+      });
+    }
+    
+    // Count outpatients by month
+    if (outpatientData) {
+      outpatientData.forEach(record => {
+        if (record.visit_date) {
+          const date = new Date(record.visit_date);
+          const month = monthNames[date.getMonth()];
+          const year = date.getFullYear();
+          const key = `${month} ${year}`;
+          
+          if (monthlyData[key]) {
+            monthlyData[key].outpatients += 1;
+          }
+        }
+      });
+    }
+    
+    // Convert to array and sort by date
+    return Object.values(monthlyData).sort((a, b) => {
+      const monthA = monthNames.indexOf(a.month);
+      const monthB = monthNames.indexOf(b.month);
+      return monthA - monthB;
+    });
+    
+  } catch (error) {
+    console.error("Error fetching patient stats:", error);
+    throw error;
+  }
+};
 
 export function PatientStats() {
+  const { data: patientStats, isLoading } = useQuery({
+    queryKey: ['patientStats'],
+    queryFn: fetchPatientStats,
+    staleTime: 3600000, // 1 hour
+  });
+  
+  // Fallback data for when real data is loading or unavailable
+  const fallbackData: MonthlyPatientData[] = [
+    { month: "Jan", inpatients: 145, outpatients: 320 },
+    { month: "Feb", inpatients: 168, outpatients: 356 },
+    { month: "Mar", inpatients: 156, outpatients: 290 },
+    { month: "Apr", inpatients: 180, outpatients: 430 },
+    { month: "May", inpatients: 190, outpatients: 410 },
+    { month: "Jun", inpatients: 170, outpatients: 380 }
+  ];
+  
+  const chartData = isLoading || !patientStats || patientStats.length === 0 
+    ? fallbackData 
+    : patientStats;
+
   return (
     <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base font-medium">Patient Statistics</CardTitle>
-        <span className="text-xs text-muted-foreground">20 - 26 Apr, 2025</span>
+      <CardHeader>
+        <CardTitle>Patient Statistics</CardTitle>
+        <CardDescription>
+          Monthly inpatient and outpatient trends
+        </CardDescription>
       </CardHeader>
-      <CardContent>
-        <div className="h-[200px]">
+      <CardContent className="pb-4">
+        <div className="h-[300px]">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
+            <BarChart data={chartData}>
               <XAxis 
-                dataKey="name" 
-                tick={{ fontSize: 12 }}
-                axisLine={false}
+                dataKey="month" 
+                stroke="#888888"
+                fontSize={12}
                 tickLine={false}
-              />
-              <YAxis 
-                tick={{ fontSize: 12 }}
                 axisLine={false}
+              />
+              <YAxis
+                stroke="#888888"
+                fontSize={12}
                 tickLine={false}
-                tickFormatter={(value) => `${value}`}
+                axisLine={false}
               />
-              <Tooltip 
-                contentStyle={{ 
-                  borderRadius: '8px',
-                  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
-                  border: 'none',
-                }} 
-                formatter={(value) => [`${value}`, 'Patients']}
+              <Tooltip />
+              <Bar
+                dataKey="inpatients"
+                name="Inpatients"
+                fill="#0369a1"
+                radius={[4, 4, 0, 0]}
               />
-              <Line 
-                type="monotone" 
-                dataKey="value" 
-                stroke="#0ea5e9" 
-                strokeWidth={2} 
-                dot={{ r: 4 }}
-                activeDot={{ r: 6 }}
+              <Bar
+                dataKey="outpatients"
+                name="Outpatients"
+                fill="#38bdf8"
+                radius={[4, 4, 0, 0]}
               />
-            </LineChart>
+            </BarChart>
           </ResponsiveContainer>
         </div>
       </CardContent>
