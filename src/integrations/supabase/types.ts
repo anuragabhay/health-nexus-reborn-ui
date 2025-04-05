@@ -361,6 +361,62 @@ export type Database = {
         }
         Relationships: []
       }
+      health_records: {
+        Row: {
+          blood_pressure_diastolic: number | null
+          blood_pressure_systolic: number | null
+          blood_sugar: number | null
+          bmi: number | null
+          created_at: string
+          date: string
+          heart_rate: number | null
+          height: number | null
+          id: string
+          notes: string | null
+          patient_id: string
+          updated_at: string
+          weight: number | null
+        }
+        Insert: {
+          blood_pressure_diastolic?: number | null
+          blood_pressure_systolic?: number | null
+          blood_sugar?: number | null
+          bmi?: number | null
+          created_at?: string
+          date?: string
+          heart_rate?: number | null
+          height?: number | null
+          id?: string
+          notes?: string | null
+          patient_id: string
+          updated_at?: string
+          weight?: number | null
+        }
+        Update: {
+          blood_pressure_diastolic?: number | null
+          blood_pressure_systolic?: number | null
+          blood_sugar?: number | null
+          bmi?: number | null
+          created_at?: string
+          date?: string
+          heart_rate?: number | null
+          height?: number | null
+          id?: string
+          notes?: string | null
+          patient_id?: string
+          updated_at?: string
+          weight?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "health_records_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inpatients: {
         Row: {
           actual_discharge_date: string | null
