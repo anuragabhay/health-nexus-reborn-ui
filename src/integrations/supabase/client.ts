@@ -6,7 +6,71 @@ import type { Database } from './types';
 const SUPABASE_URL = "https://mfxulcnrcznhiyphvabm.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1meHVsY25yY3puaGl5cGh2YWJtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDM4NDg0NzgsImV4cCI6MjA1OTQyNDQ3OH0.cxJuhYrAs61_P8KRKmMkgQ5dRvCBvxRA1C2MREvKAUo";
 
+// Define custom types to extend the generated Database type
+export interface CustomDatabase extends Database {
+  public: Database['public'] & {
+    Tables: Database['public']['Tables'] & {
+      health_records: {
+        Row: {
+          id: string;
+          patient_id: string;
+          date: string;
+          blood_pressure_systolic: number | null;
+          blood_pressure_diastolic: number | null;
+          heart_rate: number | null;
+          blood_sugar: number | null;
+          weight: number | null;
+          height: number | null;
+          bmi: number | null;
+          notes: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          patient_id: string;
+          date?: string;
+          blood_pressure_systolic?: number | null;
+          blood_pressure_diastolic?: number | null;
+          heart_rate?: number | null;
+          blood_sugar?: number | null;
+          weight?: number | null;
+          height?: number | null;
+          bmi?: number | null;
+          notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          patient_id?: string;
+          date?: string;
+          blood_pressure_systolic?: number | null;
+          blood_pressure_diastolic?: number | null;
+          heart_rate?: number | null;
+          blood_sugar?: number | null;
+          weight?: number | null;
+          height?: number | null;
+          bmi?: number | null;
+          notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "health_records_patient_id_fkey";
+            columns: ["patient_id"];
+            isOneToOne: false;
+            referencedRelation: "patients";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+    };
+  };
+}
+
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
-export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+export const supabase = createClient<CustomDatabase>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);

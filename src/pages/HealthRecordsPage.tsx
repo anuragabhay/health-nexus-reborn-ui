@@ -52,6 +52,8 @@ type HealthRecord = {
   height: number | null;
   bmi: number | null;
   notes: string | null;
+  created_at?: string;
+  updated_at?: string;
 };
 
 type Patient = {
@@ -115,7 +117,7 @@ const fetchHealthRecords = async () => {
     };
   });
 
-  return recordsWithPatientNames;
+  return recordsWithPatientNames as HealthRecord[];
 };
 
 // Fetch patients for the dropdown
