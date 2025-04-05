@@ -38,11 +38,10 @@ import {
 } from "@/components/ui/form";
 import { supabase } from "@/integrations/supabase/client";
 
-// Define health record type based on the database schema
-type HealthRecord = {
+// Define the raw health record type from the database
+type RawHealthRecord = {
   id: string;
   patient_id: string;
-  patientName?: string; // Added this field which is dynamically added
   date: string;
   blood_pressure_systolic: number | null;
   blood_pressure_diastolic: number | null;
@@ -52,8 +51,13 @@ type HealthRecord = {
   height: number | null;
   bmi: number | null;
   notes: string | null;
-  created_at?: string;
-  updated_at?: string;
+  created_at: string;
+  updated_at: string;
+};
+
+// Define health record type with the added patientName field
+type HealthRecord = RawHealthRecord & {
+  patientName?: string;
 };
 
 type Patient = {
@@ -76,7 +80,7 @@ type HealthRecordFormValues = {
 };
 
 // Fetch health records with patient names
-const fetchHealthRecords = async () => {
+const fetchHealthRecords = async (): Promise<HealthRecord[]> => {
   // First, get all health records
   const { data: healthRecordsData, error: healthRecordsError } = await supabase
     .from("health_records")
@@ -103,7 +107,7 @@ const fetchHealthRecords = async () => {
   if (patientsError) {
     console.error("Error fetching patients:", patientsError);
     // Still return records even if patient fetch fails
-    return healthRecordsData;
+    return healthRecordsData as HealthRecord[];
   }
 
   // Map patient names to health records
@@ -114,10 +118,10 @@ const fetchHealthRecords = async () => {
       patientName: patient 
         ? `${patient.first_name} ${patient.last_name}` 
         : "Unknown Patient",
-    };
+    } as HealthRecord;
   });
 
-  return recordsWithPatientNames as HealthRecord[];
+  return recordsWithPatientNames;
 };
 
 // Fetch patients for the dropdown
@@ -711,4 +715,3 @@ Notes: ${record.notes || '-'}
     </AppLayout>
   );
 }
-
