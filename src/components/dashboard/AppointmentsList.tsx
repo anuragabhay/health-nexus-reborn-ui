@@ -34,7 +34,7 @@ const fetchTodayAppointments = async (): Promise<Appointment[]> => {
   
   try {
     // First, fetch appointments for today
-    const { data, error } = await supabase
+    const { data: appointmentsData, error: appointmentsError } = await supabase
       .from('appointments')
       .select(`
         id,
@@ -49,36 +49,39 @@ const fetchTodayAppointments = async (): Promise<Appointment[]> => {
       .order('appointment_date', { ascending: true })
       .limit(5);
     
-    if (error) throw error;
+    if (appointmentsError) throw appointmentsError;
     
-    // If we successfully got appointments, fetch the related patient data
-    if (data && data.length > 0) {
-      const patientIds = data.map(appointment => appointment.patient_id);
-      
-      const { data: patientsData, error: patientsError } = await supabase
-        .from('patients')
-        .select('id, first_name, last_name, phone')
-        .in('id', patientIds);
-      
-      if (patientsError) {
-        console.error('Error fetching patient data:', patientsError);
-        // Return appointments without patient data if there's an error
-        return data as Appointment[];
-      }
-      
-      // Map patient data to appointments
-      const appointmentsWithPatients = data.map(appointment => {
-        const patient = patientsData?.find(p => p.id === appointment.patient_id);
-        return {
-          ...appointment,
-          patient: patient || undefined
-        };
-      });
-      
-      return appointmentsWithPatients as Appointment[];
+    if (!appointmentsData || appointmentsData.length === 0) {
+      return [] as Appointment[];
     }
     
-    return data as Appointment[];
+    // If we successfully got appointments, fetch the related patient data
+    const patientIds = appointmentsData.map(appointment => appointment.patient_id);
+    
+    const { data: patientsData, error: patientsError } = await supabase
+      .from('patients')
+      .select('id, first_name, last_name, phone')
+      .in('id', patientIds);
+    
+    if (patientsError) {
+      console.error('Error fetching patient data:', patientsError);
+      // Return appointments without patient data if there's an error
+      return appointmentsData.map(appointment => ({
+        ...appointment,
+        patient: undefined
+      }));
+    }
+    
+    // Map patient data to appointments
+    const appointmentsWithPatients = appointmentsData.map(appointment => {
+      const patient = patientsData?.find(p => p.id === appointment.patient_id);
+      return {
+        ...appointment,
+        patient: patient || undefined
+      };
+    });
+    
+    return appointmentsWithPatients as Appointment[];
   } catch (error) {
     console.error('Error fetching appointments:', error);
     throw error;
