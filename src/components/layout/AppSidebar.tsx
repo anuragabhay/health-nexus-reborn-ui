@@ -10,7 +10,7 @@ import {
   Building2,
   Pill,
   Settings,
-  FileBar,
+  FileText,
   LifeBuoy,
   LogOut,
   Heart,
@@ -82,7 +82,7 @@ export function AppSidebar() {
     },
     {
       title: "Reports",
-      icon: FileBar,
+      icon: FileText,
       path: "/reports",
     },
   ];

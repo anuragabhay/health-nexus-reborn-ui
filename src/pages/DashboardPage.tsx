@@ -1,5 +1,5 @@
 
-import { CalendarClock, Users, Building2, BadgeMedical } from "lucide-react";
+import { CalendarClock, Users, Building2, Award } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -31,7 +31,7 @@ export default function DashboardPage() {
           title="Total Staff" 
           value="17,000" 
           change={2.3}
-          icon={<BadgeMedical className="h-4 w-4 text-white" />}
+          icon={<Award className="h-4 w-4 text-white" />}
           iconColor="bg-hms-orange"
         />
         <StatCard 
