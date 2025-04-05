@@ -42,7 +42,7 @@ import { supabase } from "@/integrations/supabase/client";
 type HealthRecord = {
   id: string;
   patient_id: string;
-  patientName?: string; // Derived field for display
+  patientName?: string; // Added this field which is dynamically added
   date: string;
   blood_pressure_systolic: number | null;
   blood_pressure_diastolic: number | null;
@@ -711,3 +711,4 @@ Notes: ${record.notes || '-'}
     </AppLayout>
   );
 }
+
