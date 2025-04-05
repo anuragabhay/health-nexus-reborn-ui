@@ -7,22 +7,25 @@ import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 
+type Patient = {
+  id: string;
+  first_name?: string;
+  last_name?: string;
+  name?: string;
+  phone?: string;
+};
+
 type Appointment = {
   id: string;
   appointment_date: string;
   appointment_type: string;
   doctor_name: string;
   status: string;
-  patient?: {
-    id: string;
-    name?: string;
-    first_name?: string;
-    last_name?: string;
-    phone?: string;
-  };
+  patient_id: string;
+  patient?: Patient;
 };
 
-const fetchTodayAppointments = async () => {
+const fetchTodayAppointments = async (): Promise<Appointment[]> => {
   // Get today's date range
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -30,34 +33,35 @@ const fetchTodayAppointments = async () => {
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
   
-  const { data, error } = await supabase
-    .from('appointments')
-    .select(`
-      id,
-      appointment_date,
-      appointment_type,
-      doctor_name,
-      status,
-      patient_id,
-      patients:patient_id (
-        id, 
-        name,
-        first_name,
-        last_name,
-        phone
-      )
-    `)
-    .gte('appointment_date', today.toISOString())
-    .lt('appointment_date', tomorrow.toISOString())
-    .order('appointment_date', { ascending: true })
-    .limit(5);
-  
-  if (error) throw error;
-  
-  return data.map(appointment => ({
-    ...appointment,
-    patient: appointment.patients
-  }));
+  try {
+    const { data, error } = await supabase
+      .from('appointments')
+      .select(`
+        id,
+        appointment_date,
+        appointment_type,
+        doctor_name,
+        status,
+        patient_id,
+        patient:patient_id (
+          id, 
+          first_name,
+          last_name,
+          phone
+        )
+      `)
+      .gte('appointment_date', today.toISOString())
+      .lt('appointment_date', tomorrow.toISOString())
+      .order('appointment_date', { ascending: true })
+      .limit(5);
+    
+    if (error) throw error;
+    
+    return data as Appointment[];
+  } catch (error) {
+    console.error('Error fetching appointments:', error);
+    throw error;
+  }
 };
 
 export function AppointmentsList() {
@@ -91,11 +95,13 @@ export function AppointmentsList() {
           schema: 'public', 
           table: 'appointments' 
         }, 
-        async (payload) => {
+        async () => {
           // Refetch the data on any change
-          const { data: todayAppointments } = await fetchTodayAppointments();
-          if (todayAppointments) {
-            setRealTimeAppointments(todayAppointments);
+          try {
+            const refreshedAppointments = await fetchTodayAppointments();
+            setRealTimeAppointments(refreshedAppointments);
+          } catch (error) {
+            console.error('Error refreshing appointments:', error);
           }
         }
       )

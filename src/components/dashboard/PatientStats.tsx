@@ -4,8 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from '@/integrations/supabase/client';
 
-// Import the Chart component from shadcn UI
-import { Bar, BarChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "@/components/ui/chart";
+// Import the Chart components correctly from shadcn UI
+import { ChartContainer, ChartTooltip, ChartLegend } from "@/components/ui/chart";
+import { BarChart, Bar, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 type MonthlyPatientData = {
   month: string;
