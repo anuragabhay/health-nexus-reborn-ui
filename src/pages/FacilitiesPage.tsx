@@ -1,4 +1,3 @@
-
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useQuery } from "@tanstack/react-query";
@@ -17,7 +16,6 @@ import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
 
-// Define the proper types with all required properties
 type Ward = {
   id: string;
   name: string;
@@ -25,8 +23,8 @@ type Ward = {
   description: string | null;
   created_at: string;
   updated_at: string;
-  bed_count?: number; // Add as optional since it's calculated
-  occupied_beds?: number; // Add as optional since it's calculated
+  bed_count?: number;
+  occupied_beds?: number;
 };
 
 type Bed = {
@@ -37,7 +35,7 @@ type Bed = {
   notes: string | null;
   created_at: string;
   updated_at: string;
-  ward_name?: string; // Add as optional since it's calculated
+  ward_name?: string;
 };
 
 function FacilitiesPage() {
@@ -59,7 +57,6 @@ function FacilitiesPage() {
         throw error;
       }
 
-      // Also fetch beds to count occupied/total beds per ward
       const { data: bedsData, error: bedsError } = await supabase
         .from("beds")
         .select("*");
@@ -69,7 +66,6 @@ function FacilitiesPage() {
         return data;
       }
 
-      // Enhance ward data with bed counts
       return data.map((ward: Ward) => {
         const wardBeds = bedsData.filter((bed: Bed) => bed.ward_id === ward.id);
         const occupiedBeds = wardBeds.filter((bed: Bed) => bed.status === "occupied").length;
@@ -96,7 +92,6 @@ function FacilitiesPage() {
         throw bedsError;
       }
 
-      // Fetch wards to get ward names
       const { data: wardsData, error: wardsError } = await supabase
         .from("wards")
         .select("id, name");
@@ -106,7 +101,6 @@ function FacilitiesPage() {
         return bedsData;
       }
 
-      // Enhance bed data with ward names
       return bedsData.map((bed: Bed) => {
         const ward = wardsData.find((w: Ward) => w.id === bed.ward_id);
         return {
@@ -185,7 +179,6 @@ function FacilitiesPage() {
       setIsAddBedDialogOpen(false);
       bedForm.reset();
       refetchBeds();
-      // Also refetch wards to update bed counts
       refetchWards();
     } catch (error) {
       console.error("Error adding bed:", error);
