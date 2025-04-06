@@ -14,6 +14,7 @@ export type Database = {
           appointment_date: string
           appointment_type: string
           created_at: string
+          doctor_id: string | null
           doctor_name: string | null
           id: string
           notes: string | null
@@ -25,6 +26,7 @@ export type Database = {
           appointment_date: string
           appointment_type: string
           created_at?: string
+          doctor_id?: string | null
           doctor_name?: string | null
           id?: string
           notes?: string | null
@@ -36,6 +38,7 @@ export type Database = {
           appointment_date?: string
           appointment_type?: string
           created_at?: string
+          doctor_id?: string | null
           doctor_name?: string | null
           id?: string
           notes?: string | null
@@ -44,6 +47,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "appointments_doctor_id_fkey"
+            columns: ["doctor_id"]
+            isOneToOne: false
+            referencedRelation: "doctors"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "appointments_patient_id_fkey"
             columns: ["patient_id"]
@@ -250,6 +260,51 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      doctors: {
+        Row: {
+          available_days: string[] | null
+          consultation_fee: number | null
+          contact_number: string | null
+          created_at: string | null
+          department: string
+          email: string | null
+          experience: number | null
+          id: string
+          name: string
+          qualification: string | null
+          specialization: string
+          updated_at: string | null
+        }
+        Insert: {
+          available_days?: string[] | null
+          consultation_fee?: number | null
+          contact_number?: string | null
+          created_at?: string | null
+          department: string
+          email?: string | null
+          experience?: number | null
+          id?: string
+          name: string
+          qualification?: string | null
+          specialization: string
+          updated_at?: string | null
+        }
+        Update: {
+          available_days?: string[] | null
+          consultation_fee?: number | null
+          contact_number?: string | null
+          created_at?: string | null
+          department?: string
+          email?: string | null
+          experience?: number | null
+          id?: string
+          name?: string
+          qualification?: string | null
+          specialization?: string
+          updated_at?: string | null
+        }
+        Relationships: []
       }
       emergency_cases: {
         Row: {
@@ -689,6 +744,42 @@ export type Database = {
         }
         Relationships: []
       }
+      other_facilities: {
+        Row: {
+          capacity: number | null
+          created_at: string | null
+          description: string | null
+          id: string
+          location: string | null
+          name: string
+          status: string
+          type: string
+          updated_at: string | null
+        }
+        Insert: {
+          capacity?: number | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          location?: string | null
+          name: string
+          status?: string
+          type: string
+          updated_at?: string | null
+        }
+        Update: {
+          capacity?: number | null
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          location?: string | null
+          name?: string
+          status?: string
+          type?: string
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       outpatients: {
         Row: {
           chief_complaint: string | null
@@ -786,6 +877,114 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      prescription_items: {
+        Row: {
+          created_at: string | null
+          dosage: string
+          duration: string | null
+          frequency: string
+          id: string
+          instructions: string | null
+          medication_id: string | null
+          medication_name: string
+          prescription_id: string
+          quantity: number
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          dosage: string
+          duration?: string | null
+          frequency: string
+          id?: string
+          instructions?: string | null
+          medication_id?: string | null
+          medication_name: string
+          prescription_id: string
+          quantity: number
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          dosage?: string
+          duration?: string | null
+          frequency?: string
+          id?: string
+          instructions?: string | null
+          medication_id?: string | null
+          medication_name?: string
+          prescription_id?: string
+          quantity?: number
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prescription_items_medication_id_fkey"
+            columns: ["medication_id"]
+            isOneToOne: false
+            referencedRelation: "medications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prescription_items_prescription_id_fkey"
+            columns: ["prescription_id"]
+            isOneToOne: false
+            referencedRelation: "prescriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prescriptions: {
+        Row: {
+          created_at: string | null
+          diagnosis: string | null
+          doctor_id: string | null
+          id: string
+          notes: string | null
+          patient_id: string
+          prescription_date: string | null
+          status: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          diagnosis?: string | null
+          doctor_id?: string | null
+          id?: string
+          notes?: string | null
+          patient_id: string
+          prescription_date?: string | null
+          status?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          diagnosis?: string | null
+          doctor_id?: string | null
+          id?: string
+          notes?: string | null
+          patient_id?: string
+          prescription_date?: string | null
+          status?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prescriptions_doctor_id_fkey"
+            columns: ["doctor_id"]
+            isOneToOne: false
+            referencedRelation: "doctors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prescriptions_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       radiology_exams: {
         Row: {

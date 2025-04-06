@@ -1,4 +1,3 @@
-
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -15,6 +14,8 @@ import {
   LogOut,
   Heart,
   Mail,
+  Package,
+  UserRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
@@ -51,6 +52,11 @@ export function AppSidebar() {
       path: "/patients",
     },
     {
+      title: "Doctors",
+      icon: UserRound,
+      path: "/doctors",
+    },
+    {
       title: "Appointments",
       icon: Calendar,
       path: "/appointments",
@@ -69,6 +75,11 @@ export function AppSidebar() {
       title: "Pharmacy",
       icon: Pill,
       path: "/pharmacy",
+    },
+    {
+      title: "Inventory",
+      icon: Package,
+      path: "/inventory",
     },
     {
       title: "Billing",
