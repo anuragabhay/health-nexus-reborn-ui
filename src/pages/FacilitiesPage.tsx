@@ -1,3 +1,4 @@
+
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useQuery } from "@tanstack/react-query";
@@ -16,6 +17,7 @@ import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
 
+// Define the proper types with all required properties
 type Ward = {
   id: string;
   name: string;
@@ -23,8 +25,8 @@ type Ward = {
   description: string | null;
   created_at: string;
   updated_at: string;
-  bed_count?: number;
-  occupied_beds?: number;
+  bed_count?: number; // Add as optional since it's calculated
+  occupied_beds?: number; // Add as optional since it's calculated
 };
 
 type Bed = {
@@ -35,7 +37,7 @@ type Bed = {
   notes: string | null;
   created_at: string;
   updated_at: string;
-  ward_name?: string;
+  ward_name?: string; // Add as optional since it's calculated
 };
 
 function FacilitiesPage() {
@@ -122,7 +124,7 @@ function FacilitiesPage() {
 
   const filteredBeds = beds?.filter((bed) =>
     bed.bed_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    bed.ward_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    bed.ward_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     (bed.notes && bed.notes.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
