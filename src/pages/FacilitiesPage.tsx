@@ -124,7 +124,7 @@ function FacilitiesPage() {
 
   const filteredBeds = beds?.filter((bed) =>
     bed.bed_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    bed.ward_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (bed.ward_name && bed.ward_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
     (bed.notes && bed.notes.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
@@ -309,7 +309,7 @@ function FacilitiesPage() {
                       <TableCell>
                         <div className="flex items-center">
                           <Home className="h-4 w-4 mr-2 text-muted-foreground" />
-                          {bed.ward_name}
+                          {bed.ward_name || "Unassigned"}
                         </div>
                       </TableCell>
                       <TableCell>
