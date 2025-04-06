@@ -1,4 +1,3 @@
-
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -61,7 +60,10 @@ function PatientsPage() {
         throw error;
       }
 
-      return data as Patient[];
+      return (data as any[]).map(p => ({
+        ...p,
+        patient_type: p.patient_type || 'OPD'
+      })) as Patient[];
     },
   });
 
@@ -471,7 +473,6 @@ function PatientsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Edit Patient Dialog */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent className="sm:max-w-[600px]">
           <DialogHeader>
@@ -634,7 +635,6 @@ function PatientsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
