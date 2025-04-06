@@ -1,10 +1,9 @@
-
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, FileText, ArrowDownUp, Filter, Trash2, Edit, Download, Eye, Search, Receipt } from "lucide-react";
+import { PlusCircle, FileText, ArrowDownUp, Filter, Trash2, Edit, Download, Eye, Search, Receipt, MoreVertical, Printer } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -98,16 +97,21 @@ function BillingPage() {
   const { data: patients, isLoading: patientsLoading } = useQuery({
     queryKey: ["patients"],
     queryFn: async () => {
+      // We need to handle the fact that 'patient_type' might not exist in the patients table
       const { data, error } = await supabase
         .from("patients")
-        .select("id, first_name, last_name, patient_type");
+        .select("id, first_name, last_name");
       
       if (error) {
         toast.error("Failed to fetch patients");
         throw error;
       }
       
-      return data as Patient[];
+      // Since patient_type doesn't exist, we'll assume a default value of "OPD"
+      return data.map(patient => ({
+        ...patient,
+        patient_type: "OPD" // Set default patient type
+      })) as Patient[];
     },
   });
 
@@ -128,7 +132,7 @@ function BillingPage() {
       // Then fetch all patients to get their names
       const { data: patientsData, error: patientsError } = await supabase
         .from("patients")
-        .select("id, first_name, last_name, patient_type");
+        .select("id, first_name, last_name");
 
       if (patientsError) {
         console.error("Error fetching patients:", patientsError);
@@ -144,7 +148,7 @@ function BillingPage() {
           patient_name: patient 
             ? `${patient.first_name} ${patient.last_name}`
             : "Unknown Patient",
-          patient_type: patient?.patient_type || "OPD"
+          patient_type: billing.patient_type || "OPD" // Use existing patient_type or default to "OPD"
         };
       });
 
@@ -922,212 +926,4 @@ function BillingPage() {
                 {selectedBilling.payment_status !== "paid" && (
                   <div className="flex w-1/2 justify-between text-red-500">
                     <span className="font-medium">Balance Due:</span>
-                    <span>{formatCurrency(selectedBilling.total_amount - (selectedBilling.paid_amount || 0))}</span>
-                  </div>
-                )}
-              </div>
-              
-              {selectedBilling.notes && (
-                <div>
-                  <h4 className="font-medium mb-1">Notes</h4>
-                  <p className="text-sm text-muted-foreground">{selectedBilling.notes}</p>
-                </div>
-              )}
-              
-              <div className="flex justify-end space-x-2 pt-4">
-                <Button variant="outline" onClick={() => setIsViewDialogOpen(false)}>Close</Button>
-                <Button>
-                  <Printer className="mr-2 h-4 w-4" />
-                  Print Invoice
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="py-8 text-center">Loading invoice details...</div>
-          )}
-        </DialogContent>
-      </Dialog>
-      
-      {/* Edit Invoice Dialog */}
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="sm:max-w-[600px]">
-          <DialogHeader>
-            <DialogTitle>Edit Invoice</DialogTitle>
-          </DialogHeader>
-          
-          <Form {...editForm}>
-            <form onSubmit={editForm.handleSubmit(onEditSubmit)} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={editForm.control}
-                  name="invoice_number"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Invoice Number</FormLabel>
-                      <FormControl>
-                        <Input {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={editForm.control}
-                  name="payment_status"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Payment Status</FormLabel>
-                      <Select
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select status" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="pending">Pending</SelectItem>
-                          <SelectItem value="paid">Paid</SelectItem>
-                          <SelectItem value="overdue">Overdue</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={editForm.control}
-                  name="total_amount"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Total Amount</FormLabel>
-                      <FormControl>
-                        <Input type="number" step="0.01" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={editForm.control}
-                  name="paid_amount"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Paid Amount</FormLabel>
-                      <FormControl>
-                        <Input type="number" step="0.01" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={editForm.control}
-                  name="payment_method"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Payment Method</FormLabel>
-                      <Select
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select method" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="">None</SelectItem>
-                          <SelectItem value="cash">Cash</SelectItem>
-                          <SelectItem value="card">Card</SelectItem>
-                          <SelectItem value="upi">UPI</SelectItem>
-                          <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
-                          <SelectItem value="check">Check</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={editForm.control}
-                  name="payment_date"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Payment Date</FormLabel>
-                      <FormControl>
-                        <Input type="date" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              
-              <FormField
-                control={editForm.control}
-                name="notes"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Notes</FormLabel>
-                    <FormControl>
-                      <Input {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              
-              <div className="flex justify-end space-x-2 pt-4">
-                <Button 
-                  variant="outline" 
-                  type="button" 
-                  onClick={() => setIsEditDialogOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit">
-                  Save Changes
-                </Button>
-              </div>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
-      
-      {/* Delete Confirmation Dialog */}
-      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete invoice {selectedBilling?.invoice_number}. 
-              This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={confirmDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </AppLayout>
-  );
-}
-
-export default BillingPage;
+                    <span>{formatCurrency(selectedBilling.total_amount - (selectedBilling.
