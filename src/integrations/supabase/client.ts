@@ -66,11 +66,171 @@ export interface CustomDatabase extends Database {
           }
         ];
       };
+      messages: {
+        Row: {
+          id: string;
+          sender_id: string;
+          recipient_id: string;
+          subject: string | null;
+          content: string;
+          is_read: boolean | null;
+          created_at: string | null;
+          updated_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          sender_id: string;
+          recipient_id: string;
+          subject?: string | null;
+          content: string;
+          is_read?: boolean | null;
+          created_at?: string | null;
+          updated_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          sender_id?: string;
+          recipient_id?: string;
+          subject?: string | null;
+          content?: string;
+          is_read?: boolean | null;
+          created_at?: string | null;
+          updated_at?: string | null;
+        };
+        Relationships: [];
+      };
+      support_tickets: {
+        Row: {
+          id: string;
+          user_id: string;
+          subject: string;
+          description: string;
+          status: string;
+          priority: string | null;
+          created_at: string | null;
+          updated_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          subject: string;
+          description: string;
+          status?: string;
+          priority?: string | null;
+          created_at?: string | null;
+          updated_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          subject?: string;
+          description?: string;
+          status?: string;
+          priority?: string | null;
+          created_at?: string | null;
+          updated_at?: string | null;
+        };
+        Relationships: [];
+      };
+      support_ticket_messages: {
+        Row: {
+          id: string;
+          ticket_id: string;
+          user_id: string;
+          message: string;
+          created_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          ticket_id: string;
+          user_id: string;
+          message: string;
+          created_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          ticket_id?: string;
+          user_id?: string;
+          message?: string;
+          created_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "support_ticket_messages_ticket_id_fkey";
+            columns: ["ticket_id"];
+            isOneToOne: false;
+            referencedRelation: "support_tickets";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      settings: {
+        Row: {
+          id: string;
+          user_id: string;
+          notification_preferences: {
+            email: boolean;
+            app: boolean;
+            sms: boolean;
+          } | null;
+          theme: string | null;
+          language: string | null;
+          created_at: string | null;
+          updated_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          notification_preferences?: {
+            email: boolean;
+            app: boolean;
+            sms: boolean;
+          } | null;
+          theme?: string | null;
+          language?: string | null;
+          created_at?: string | null;
+          updated_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          notification_preferences?: {
+            email: boolean;
+            app: boolean;
+            sms: boolean;
+          } | null;
+          theme?: string | null;
+          language?: string | null;
+          created_at?: string | null;
+          updated_at?: string | null;
+        };
+        Relationships: [];
+      };
     };
   };
 }
 
+// Create and configure the Supabase client
+export const supabase = createClient<CustomDatabase>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true
+  },
+  realtime: {
+    params: {
+      eventsPerSecond: 10
+    }
+  }
+});
+
+// Enable realtime subscriptions for relevant tables
+supabase.channel('realtime-tables')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'health_records' }, () => {})
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {})
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'support_tickets' }, () => {})
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'support_ticket_messages' }, () => {})
+  .subscribe();
+
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
-
-export const supabase = createClient<CustomDatabase>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);

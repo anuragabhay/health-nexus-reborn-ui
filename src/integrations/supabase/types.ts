@@ -321,6 +321,7 @@ export type Database = {
           height: number | null
           id: string
           notes: string | null
+          patient_id: string | null
           updated_at: string
           user_id: string
           weight: number | null
@@ -338,6 +339,7 @@ export type Database = {
           height?: number | null
           id?: string
           notes?: string | null
+          patient_id?: string | null
           updated_at?: string
           user_id: string
           weight?: number | null
@@ -355,11 +357,20 @@ export type Database = {
           height?: number | null
           id?: string
           notes?: string | null
+          patient_id?: string | null
           updated_at?: string
           user_id?: string
           weight?: number | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "health_data_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       health_records: {
         Row: {
@@ -541,6 +552,53 @@ export type Database = {
         }
         Relationships: []
       }
+      lab_orders: {
+        Row: {
+          created_at: string
+          id: string
+          notes: string | null
+          patient_id: string
+          prescribed_by: string
+          prescribed_date: string
+          results: string | null
+          status: string
+          test_name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          notes?: string | null
+          patient_id: string
+          prescribed_by: string
+          prescribed_date?: string
+          results?: string | null
+          status?: string
+          test_name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          notes?: string | null
+          patient_id?: string
+          prescribed_by?: string
+          prescribed_date?: string
+          results?: string | null
+          status?: string
+          test_name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lab_orders_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lab_tests: {
         Row: {
           created_at: string
@@ -595,6 +653,39 @@ export type Database = {
           name?: string
           price?: number | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      messages: {
+        Row: {
+          content: string
+          created_at: string | null
+          id: string
+          is_read: boolean | null
+          recipient_id: string
+          sender_id: string
+          subject: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          content: string
+          created_at?: string | null
+          id?: string
+          is_read?: boolean | null
+          recipient_id: string
+          sender_id: string
+          subject?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          content?: string
+          created_at?: string | null
+          id?: string
+          is_read?: boolean | null
+          recipient_id?: string
+          sender_id?: string
+          subject?: string | null
+          updated_at?: string | null
         }
         Relationships: []
       }
@@ -720,6 +811,36 @@ export type Database = {
         }
         Relationships: []
       }
+      settings: {
+        Row: {
+          created_at: string | null
+          id: string
+          language: string | null
+          notification_preferences: Json | null
+          theme: string | null
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          language?: string | null
+          notification_preferences?: Json | null
+          theme?: string | null
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          language?: string | null
+          notification_preferences?: Json | null
+          theme?: string | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       staff: {
         Row: {
           created_at: string
@@ -761,6 +882,127 @@ export type Database = {
           user_id?: string | null
         }
         Relationships: []
+      }
+      support_ticket_messages: {
+        Row: {
+          created_at: string | null
+          id: string
+          message: string
+          ticket_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          message: string
+          ticket_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          message?: string
+          ticket_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_ticket_messages_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "support_tickets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      support_tickets: {
+        Row: {
+          created_at: string | null
+          description: string
+          id: string
+          priority: string | null
+          status: string
+          subject: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          description: string
+          id?: string
+          priority?: string | null
+          status?: string
+          subject: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          description?: string
+          id?: string
+          priority?: string | null
+          status?: string
+          subject?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_preferences: {
+        Row: {
+          created_at: string
+          id: string
+          theme: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id: string
+          theme?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          theme?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ward_beds: {
+        Row: {
+          bed_number: string
+          created_at: string
+          id: string
+          status: string
+          updated_at: string
+          ward_id: string | null
+        }
+        Insert: {
+          bed_number: string
+          created_at?: string
+          id?: string
+          status?: string
+          updated_at?: string
+          ward_id?: string | null
+        }
+        Update: {
+          bed_number?: string
+          created_at?: string
+          id?: string
+          status?: string
+          updated_at?: string
+          ward_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ward_beds_ward_id_fkey"
+            columns: ["ward_id"]
+            isOneToOne: false
+            referencedRelation: "wards"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       wards: {
         Row: {

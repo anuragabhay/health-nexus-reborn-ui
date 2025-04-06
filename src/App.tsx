@@ -13,6 +13,15 @@ import RegisterPage from "./pages/RegisterPage";
 import DashboardPage from "./pages/DashboardPage";
 import AppointmentsPage from "./pages/AppointmentsPage";
 import HealthRecordsPage from "./pages/HealthRecordsPage";
+import PatientsPage from "./pages/PatientsPage";
+import StaffPage from "./pages/StaffPage";
+import PharmacyPage from "./pages/PharmacyPage";
+import BillingPage from "./pages/BillingPage";
+import FacilitiesPage from "./pages/FacilitiesPage";
+import ReportsPage from "./pages/ReportsPage";
+import SettingsPage from "./pages/SettingsPage";
+import MessagesPage from "./pages/MessagesPage";
+import SupportPage from "./pages/SupportPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -32,6 +41,15 @@ const App = () => (
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/appointments" element={<AppointmentsPage />} />
               <Route path="/health-records" element={<HealthRecordsPage />} />
+              <Route path="/patients" element={<PatientsPage />} />
+              <Route path="/staff" element={<StaffPage />} />
+              <Route path="/pharmacy" element={<PharmacyPage />} />
+              <Route path="/billing" element={<BillingPage />} />
+              <Route path="/facilities" element={<FacilitiesPage />} />
+              <Route path="/reports" element={<ReportsPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/messages" element={<MessagesPage />} />
+              <Route path="/support" element={<SupportPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </BrowserRouter>
