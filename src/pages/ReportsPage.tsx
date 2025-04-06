@@ -1,4 +1,3 @@
-
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useState } from "react";
@@ -74,7 +73,7 @@ function ReportsPage() {
 
   return (
     <AppLayout>
-      <PageHeader heading="Reports" text="Analytics and statistics for hospital metrics" />
+      <PageHeader title="Reports" subtitle="Generate and view hospital reports" />
       
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <div className="flex justify-between items-center mb-6">

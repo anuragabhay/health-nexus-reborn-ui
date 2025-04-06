@@ -133,7 +133,7 @@ function BillingPage() {
 
   return (
     <AppLayout>
-      <PageHeader heading="Billing" text="Manage patient bills and payments" />
+      <PageHeader title="Billing" subtitle="Manage patient bills and payments" />
       
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-6 gap-4">
         <div className="flex items-center gap-2 w-full md:w-auto">

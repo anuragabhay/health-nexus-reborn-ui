@@ -1,4 +1,3 @@
-
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useState } from "react";
@@ -287,7 +286,7 @@ function SupportPage() {
 
   return (
     <AppLayout>
-      <PageHeader heading="Help & Support" text="Get help and support for any issues" />
+      <PageHeader title="Support" subtitle="Get help and assistance" />
       
       <div className="grid grid-cols-1 gap-6">
         <Card>

@@ -1,4 +1,3 @@
-
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useQuery } from "@tanstack/react-query";
@@ -90,7 +89,7 @@ function PatientsPage() {
 
   return (
     <AppLayout>
-      <PageHeader heading="Patients" text="View and manage patient records" />
+      <PageHeader title="Patients" subtitle="View and manage patient records" />
       
       <div className="flex items-center justify-between mb-6">
         <div className="w-full max-w-sm">

@@ -1,4 +1,3 @@
-
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useQuery } from "@tanstack/react-query";
@@ -122,7 +121,7 @@ function StaffPage() {
 
   return (
     <AppLayout>
-      <PageHeader heading="Staff" text="View and manage hospital staff" />
+      <PageHeader title="Staff" subtitle="Manage hospital staff members" />
       
       <div className="flex items-center justify-between mb-6">
         <div className="w-full max-w-sm">

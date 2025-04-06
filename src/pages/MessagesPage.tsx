@@ -1,4 +1,3 @@
-
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useState, useRef, useEffect } from "react";
@@ -60,13 +59,11 @@ function MessagesPage() {
   const [subject, setSubject] = useState<string>("");
   const [messageContent, setMessageContent] = useState<string>("");
 
-  // Fetch all user's messages (sent and received)
   const { data: messages, isLoading: messagesLoading } = useQuery({
     queryKey: ["messages", user?.id],
     queryFn: async () => {
       if (!user) return [];
 
-      // Fetch messages where user is either sender or recipient
       const { data, error } = await supabase
         .from("messages")
         .select("*")
@@ -78,7 +75,6 @@ function MessagesPage() {
         throw error;
       }
 
-      // Fetch all staff to get names
       const { data: staffData, error: staffError } = await supabase
         .from("staff")
         .select("id, name");
@@ -88,7 +84,6 @@ function MessagesPage() {
         return data as Message[];
       }
 
-      // Map user names to messages
       return data.map((message: Message) => {
         const sender = staffData.find((s) => s.id === message.sender_id);
         const recipient = staffData.find((s) => s.id === message.recipient_id);
@@ -103,7 +98,6 @@ function MessagesPage() {
     enabled: !!user,
   });
 
-  // Fetch all staff for message composition
   const { data: staff } = useQuery({
     queryKey: ["staff"],
     queryFn: async () => {
@@ -121,7 +115,6 @@ function MessagesPage() {
     },
   });
 
-  // Send a message mutation
   const sendMessage = useMutation({
     mutationFn: async (messageData: { recipient_id: string; subject: string; content: string }) => {
       if (!user) throw new Error("User not authenticated");
@@ -157,9 +150,7 @@ function MessagesPage() {
     },
   });
 
-  // Group messages by conversation
   const conversations = messages?.reduce((acc: Record<string, Message[]>, message: Message) => {
-    // Create a unique key for each conversation based on the participants
     const participants = [message.sender_id, message.recipient_id].sort().join('-');
     
     if (!acc[participants]) {
@@ -170,14 +161,12 @@ function MessagesPage() {
     return acc;
   }, {});
 
-  // Get unique conversation partners
   const conversationPartners = Object.entries(conversations || {}).map(([key, messages]) => {
     const otherUserId = key.split('-').find(id => id !== user?.id);
     const lastMessage = messages.sort((a, b) => 
       new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
     ).pop();
     
-    // Find the name of the other person in the conversation
     const otherUserName = lastMessage?.sender_id === user?.id 
       ? lastMessage?.recipient_name 
       : lastMessage?.sender_name;
@@ -192,27 +181,23 @@ function MessagesPage() {
     };
   });
 
-  // Filter conversations based on search term
   const filteredConversations = conversationPartners.filter(partner =>
     partner.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     partner.lastMessage.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  // Get messages for selected conversation
   const selectedMessages = selectedConversation 
     ? conversations[selectedConversation]?.sort((a, b) => 
         new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
       )
     : [];
 
-  // Auto scroll to the bottom of the message list
   useEffect(() => {
     if (messagesEndRef.current) {
       messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
   }, [selectedMessages]);
 
-  // Handle sending a message in selected conversation
   const handleSendMessage = async () => {
     if (!newMessage.trim() || !selectedConversation) return;
     
@@ -235,7 +220,6 @@ function MessagesPage() {
     }
   };
 
-  // Handle composing a new message
   const handleComposeMessage = async () => {
     if (!recipientId || !messageContent.trim()) {
       toast.error("Please select a recipient and enter a message");
@@ -253,7 +237,6 @@ function MessagesPage() {
     }
   };
 
-  // Get initials for avatar
   const getInitials = (name: string) => {
     return name
       .split(' ')
@@ -264,10 +247,9 @@ function MessagesPage() {
 
   return (
     <AppLayout>
-      <PageHeader heading="Messages" text="Communicate with hospital staff" />
+      <PageHeader title="Messages" subtitle="Communicate with hospital staff" />
       
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-        {/* Conversations sidebar */}
         <Card className="md:col-span-4">
           <div className="p-4 border-b">
             <div className="flex items-center justify-between mb-4">
@@ -330,7 +312,6 @@ function MessagesPage() {
           </div>
         </Card>
         
-        {/* Message thread */}
         <Card className="md:col-span-8 flex flex-col">
           {selectedConversation ? (
             <>
@@ -411,7 +392,6 @@ function MessagesPage() {
         </Card>
       </div>
 
-      {/* Compose message dialog */}
       <Dialog open={isComposeOpen} onOpenChange={setIsComposeOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>

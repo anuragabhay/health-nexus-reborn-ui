@@ -1,4 +1,3 @@
-
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useState, useEffect } from "react";
@@ -35,7 +34,6 @@ function SettingsPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("profile");
 
-  // Fetch user settings from Supabase
   const { data: settings, isLoading } = useQuery({
     queryKey: ["settings", user?.id],
     queryFn: async () => {
@@ -48,7 +46,6 @@ function SettingsPage() {
         .single();
 
       if (error) {
-        // If no settings exist yet, create default settings
         if (error.code === "PGRST116") {
           const defaultSettings = {
             user_id: user.id,
@@ -84,7 +81,6 @@ function SettingsPage() {
     enabled: !!user,
   });
 
-  // Update user settings
   const updateSettings = useMutation({
     mutationFn: async (updatedSettings: Partial<UserSettings>) => {
       if (!user) throw new Error("User not authenticated");
@@ -111,7 +107,6 @@ function SettingsPage() {
     },
   });
 
-  // Form for profile settings
   const profileForm = useForm({
     defaultValues: {
       name: user?.name || "",
@@ -119,7 +114,6 @@ function SettingsPage() {
     },
   });
 
-  // Form for notification settings
   const notificationForm = useForm({
     defaultValues: {
       email: settings?.notification_preferences?.email ?? true,
@@ -128,7 +122,6 @@ function SettingsPage() {
     },
   });
 
-  // Form for appearance settings
   const appearanceForm = useForm({
     defaultValues: {
       theme: settings?.theme || "system",
@@ -136,7 +129,6 @@ function SettingsPage() {
     },
   });
 
-  // Update form values when settings are loaded
   useEffect(() => {
     if (settings) {
       notificationForm.reset({
@@ -171,7 +163,7 @@ function SettingsPage() {
 
   return (
     <AppLayout>
-      <PageHeader heading="Settings" text="Manage your account settings and preferences" />
+      <PageHeader title="Settings" subtitle="Customize your application preferences" />
       
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <div className="flex justify-between items-center mb-6">

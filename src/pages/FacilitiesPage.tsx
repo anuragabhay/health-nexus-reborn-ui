@@ -1,4 +1,3 @@
-
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useQuery } from "@tanstack/react-query";
@@ -78,7 +77,7 @@ function FacilitiesPage() {
           bed_count: wardBeds.length,
           occupied_beds: occupiedBeds,
         };
-      });
+      }) as Ward[];
     },
   });
 
@@ -112,11 +111,10 @@ function FacilitiesPage() {
           ...bed,
           ward_name: ward ? ward.name : "Unassigned",
         };
-      });
+      }) as Bed[];
     },
   });
 
-  // Filter based on search term
   const filteredWards = wards?.filter((ward) =>
     ward.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     (ward.description && ward.description.toLowerCase().includes(searchTerm.toLowerCase()))
@@ -194,7 +192,7 @@ function FacilitiesPage() {
 
   return (
     <AppLayout>
-      <PageHeader heading="Facilities" text="Manage hospital facilities, wards and beds" />
+      <PageHeader title="Facilities" subtitle="Manage hospital facilities, wards and beds" />
       
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <div className="flex items-center justify-between mb-6">
@@ -339,7 +337,6 @@ function FacilitiesPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Add Ward Dialog */}
       <Dialog open={isAddWardDialogOpen} onOpenChange={setIsAddWardDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
@@ -403,7 +400,6 @@ function FacilitiesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Add Bed Dialog */}
       <Dialog open={isAddBedDialogOpen} onOpenChange={setIsAddBedDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>

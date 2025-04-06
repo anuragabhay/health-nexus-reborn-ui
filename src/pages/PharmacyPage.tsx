@@ -1,4 +1,3 @@
-
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useQuery } from "@tanstack/react-query";
@@ -49,7 +48,6 @@ function PharmacyPage() {
     },
   });
 
-  // Filter medications based on search term
   const filteredMedications = medications?.filter((med) =>
     med.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     (med.description && med.description.toLowerCase().includes(searchTerm.toLowerCase())) ||
@@ -90,7 +88,7 @@ function PharmacyPage() {
 
   return (
     <AppLayout>
-      <PageHeader heading="Pharmacy" text="Manage medications and prescriptions" />
+      <PageHeader title="Pharmacy" subtitle="Manage medications and prescriptions" />
       
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <div className="flex items-center justify-between mb-6">
