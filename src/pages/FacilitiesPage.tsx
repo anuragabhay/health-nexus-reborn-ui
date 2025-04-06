@@ -1,3 +1,4 @@
+
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useQuery } from "@tanstack/react-query";
@@ -16,18 +17,24 @@ import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
 
-type Ward = {
+// Define base types from database schema
+type BaseWard = {
   id: string;
   name: string;
   capacity: number;
   description: string | null;
   created_at: string;
   updated_at: string;
+};
+
+// Extended Ward type with calculated fields
+type Ward = BaseWard & {
   bed_count?: number;
   occupied_beds?: number;
 };
 
-type Bed = {
+// Define base types from database schema
+type BaseBed = {
   id: string;
   bed_number: string;
   ward_id: string | null;
@@ -35,6 +42,10 @@ type Bed = {
   notes: string | null;
   created_at: string;
   updated_at: string;
+};
+
+// Extended Bed type with calculated fields
+type Bed = BaseBed & {
   ward_name?: string;
 };
 
@@ -63,19 +74,20 @@ function FacilitiesPage() {
 
       if (bedsError) {
         console.error("Error fetching beds:", bedsError);
-        return data;
+        return data as Ward[];
       }
 
-      return data.map((ward: Ward) => {
-        const wardBeds = bedsData.filter((bed: Bed) => bed.ward_id === ward.id);
-        const occupiedBeds = wardBeds.filter((bed: Bed) => bed.status === "occupied").length;
+      // Map the base data to the extended Ward type with calculated fields
+      return data.map((ward: BaseWard) => {
+        const wardBeds = bedsData.filter((bed: BaseBed) => bed.ward_id === ward.id);
+        const occupiedBeds = wardBeds.filter((bed: BaseBed) => bed.status === "occupied").length;
         
         return {
           ...ward,
           bed_count: wardBeds.length,
           occupied_beds: occupiedBeds,
-        };
-      }) as Ward[];
+        } as Ward;
+      });
     },
   });
 
@@ -98,16 +110,17 @@ function FacilitiesPage() {
 
       if (wardsError) {
         console.error("Error fetching wards:", wardsError);
-        return bedsData;
+        return bedsData as Bed[];
       }
 
-      return bedsData.map((bed: Bed) => {
-        const ward = wardsData.find((w: Ward) => w.id === bed.ward_id);
+      // Map the base data to the extended Bed type with ward name
+      return bedsData.map((bed: BaseBed) => {
+        const ward = wardsData.find((w) => w.id === bed.ward_id);
         return {
           ...bed,
           ward_name: ward ? ward.name : "Unassigned",
-        };
-      }) as Bed[];
+        } as Bed;
+      });
     },
   });
 
