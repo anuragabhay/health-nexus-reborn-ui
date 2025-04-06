@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -18,12 +17,11 @@ export default function InventoryPage() {
       <PageHeader
         title="Inventory Management"
         subtitle="Track and manage hospital equipment and supplies"
-        actions={
-          <Button onClick={() => setIsAddingItem(true)} disabled={isAddingItem}>
-            <Plus className="mr-2 h-4 w-4" /> Add Item
-          </Button>
-        }
-      />
+      >
+        <Button onClick={() => setIsAddingItem(true)} disabled={isAddingItem}>
+          <Plus className="mr-2 h-4 w-4" /> Add Item
+        </Button>
+      </PageHeader>
 
       <Card className="mb-6">
         <CardHeader>

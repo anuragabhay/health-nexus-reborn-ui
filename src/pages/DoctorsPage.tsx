@@ -1,11 +1,10 @@
-
 import { useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DoctorsList } from "@/components/doctors/DoctorsList";
 import { DoctorForm } from "@/components/doctors/DoctorForm";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import { Plus, PlusCircle } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -17,13 +16,13 @@ export default function DoctorsPage() {
     <AppLayout>
       <PageHeader
         title="Doctors"
-        subtitle="Manage hospital doctors and specialists"
-        actions={
-          <Button onClick={() => setIsAddingDoctor(true)} disabled={isAddingDoctor}>
-            <Plus className="mr-2 h-4 w-4" /> Add Doctor
-          </Button>
-        }
-      />
+        subtitle="Manage doctors and their schedules"
+      >
+        <Button onClick={() => setIsAddingDoctor(true)}>
+          <PlusCircle className="h-4 w-4 mr-2" />
+          Add Doctor
+        </Button>
+      </PageHeader>
 
       <Card className="mb-6">
         <CardHeader>
