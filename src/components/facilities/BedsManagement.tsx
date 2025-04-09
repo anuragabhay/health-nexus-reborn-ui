@@ -1,43 +1,43 @@
-import React from 'react';
-import { supabase } from "@/integrations/supabase/client";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { useToast } from "@/components/ui/use-toast";
+
+import React, { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/components/ui/use-toast';
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
+} from '@/components/ui/table';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
+} from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { Textarea } from '@/components/ui/textarea';
 
 interface Bed {
   id: string;
   bed_number: string;
   ward_id: string;
-  status: 'available' | 'occupied' | 'maintenance';
-  wards?: {
-    name: string;
-  };
+  status: string;
+  notes: string | null;
   created_at?: string;
   updated_at?: string;
-  notes?: string;
 }
 
 interface Ward {
@@ -46,63 +46,58 @@ interface Ward {
 }
 
 export function BedsManagement() {
-  const [beds, setBeds] = React.useState<Bed[]>([]);
-  const [wards, setWards] = React.useState<Ward[]>([]);
-  const [isLoading, setIsLoading] = React.useState(true);
-  const [isDialogOpen, setIsDialogOpen] = React.useState(false);
-  const [selectedBed, setSelectedBed] = React.useState<Bed | null>(null);
-  const [formData, setFormData] = React.useState({
+  const [beds, setBeds] = useState<Bed[]>([]);
+  const [wards, setWards] = useState<Ward[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [selectedBed, setSelectedBed] = useState<Bed | null>(null);
+  const [wardNames, setWardNames] = useState<Record<string, string>>({});
+  const [formData, setFormData] = useState({
     bed_number: '',
     ward_id: '',
-    status: 'available' as 'available' | 'occupied' | 'maintenance',
+    status: 'available',
+    notes: ''
   });
   const { toast } = useToast();
 
-  React.useEffect(() => {
-    fetchBeds();
-    fetchWards();
+  useEffect(() => {
+    fetchBedsAndWards();
   }, []);
 
-  const fetchWards = async () => {
+  const fetchBedsAndWards = async () => {
+    setIsLoading(true);
     try {
-      const { data, error } = await supabase
+      // Fetch wards first
+      const { data: wardsData, error: wardsError } = await supabase
         .from('wards')
         .select('id, name')
         .order('name');
 
-      if (error) throw error;
-      setWards(data || []);
-    } catch (error) {
-      console.error('Error fetching wards:', error);
-    }
-  };
-
-  const fetchBeds = async () => {
-    try {
-      const { data, error } = await supabase
+      if (wardsError) throw wardsError;
+      
+      setWards(wardsData || []);
+      
+      // Create a lookup object for ward names
+      const wardNameMap: Record<string, string> = {};
+      wardsData?.forEach(ward => {
+        wardNameMap[ward.id] = ward.name;
+      });
+      setWardNames(wardNameMap);
+      
+      // Fetch beds
+      const { data: bedsData, error: bedsError } = await supabase
         .from('beds')
-        .select(`
-          *,
-          wards (
-            name
-          )
-        `)
-        .order('bed_number');
+        .select('*')
+        .order('ward_id, bed_number');
 
-      if (error) throw error;
+      if (bedsError) throw bedsError;
+      setBeds(bedsData || []);
       
-      // Add type assertion to ensure status is one of the allowed values
-      const typedData = (data || []).map(bed => ({
-        ...bed,
-        status: bed.status as 'available' | 'occupied' | 'maintenance'
-      }));
-      
-      setBeds(typedData);
-    } catch (error) {
-      console.error('Error fetching beds:', error);
+    } catch (error: any) {
+      console.error('Error fetching data:', error);
       toast({
         title: "Error",
-        description: "Failed to fetch beds",
+        description: error.message || "Failed to fetch data",
         variant: "destructive",
       });
     } finally {
@@ -113,52 +108,49 @@ export function BedsManagement() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Validate required fields
-    if (!formData.bed_number.trim()) {
+    if (!formData.bed_number.trim() || !formData.ward_id || !formData.status) {
       toast({
         title: "Error",
-        description: "Bed number is required",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (!formData.ward_id) {
-      toast({
-        title: "Error",
-        description: "Please select a ward",
+        description: "Bed number, ward, and status are required",
         variant: "destructive",
       });
       return;
     }
 
     try {
+      const bedData = {
+        bed_number: formData.bed_number.trim(),
+        ward_id: formData.ward_id,
+        status: formData.status,
+        notes: formData.notes.trim() || null
+      };
+
       if (selectedBed) {
         const { error } = await supabase
           .from('beds')
-          .update({
-            bed_number: formData.bed_number.trim(),
-            ward_id: formData.ward_id,
-            status: formData.status
-          })
+          .update(bedData)
           .eq('id', selectedBed.id);
+
         if (error) throw error;
         toast({ title: "Success", description: "Bed updated successfully" });
       } else {
         const { error } = await supabase
           .from('beds')
-          .insert([{
-            bed_number: formData.bed_number.trim(),
-            ward_id: formData.ward_id,
-            status: formData.status
-          }]);
+          .insert([bedData]);
+
         if (error) throw error;
         toast({ title: "Success", description: "Bed added successfully" });
       }
+      
       setIsDialogOpen(false);
       setSelectedBed(null);
-      setFormData({ bed_number: '', ward_id: '', status: 'available' });
-      fetchBeds();
+      setFormData({
+        bed_number: '',
+        ward_id: '',
+        status: 'available',
+        notes: ''
+      });
+      fetchBedsAndWards();
     } catch (error: any) {
       console.error('Error saving bed:', error);
       toast({
@@ -175,27 +167,45 @@ export function BedsManagement() {
       bed_number: bed.bed_number,
       ward_id: bed.ward_id,
       status: bed.status,
+      notes: bed.notes || ''
     });
     setIsDialogOpen(true);
   };
 
   const handleDelete = async (id: string) => {
     if (!window.confirm('Are you sure you want to delete this bed?')) return;
+
     try {
       const { error } = await supabase
         .from('beds')
         .delete()
         .eq('id', id);
+
       if (error) throw error;
       toast({ title: "Success", description: "Bed deleted successfully" });
-      fetchBeds();
-    } catch (error) {
+      fetchBedsAndWards();
+    } catch (error: any) {
       console.error('Error deleting bed:', error);
       toast({
         title: "Error",
-        description: "Failed to delete bed",
+        description: error.message || "Failed to delete bed",
         variant: "destructive",
       });
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status.toLowerCase()) {
+      case 'available':
+        return <Badge variant="outline">Available</Badge>;
+      case 'occupied':
+        return <Badge>Occupied</Badge>;
+      case 'maintenance':
+        return <Badge variant="destructive">Maintenance</Badge>;
+      case 'reserved':
+        return <Badge variant="secondary">Reserved</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
     }
   };
 
@@ -207,7 +217,12 @@ export function BedsManagement() {
           <DialogTrigger asChild>
             <Button onClick={() => {
               setSelectedBed(null);
-              setFormData({ bed_number: '', ward_id: '', status: 'available' });
+              setFormData({
+                bed_number: '',
+                ward_id: '',
+                status: 'available',
+                notes: ''
+              });
             }}>
               Add Bed
             </Button>
@@ -226,10 +241,11 @@ export function BedsManagement() {
                   required
                 />
               </div>
+              
               <div className="space-y-2">
                 <Label htmlFor="ward">Ward</Label>
-                <Select
-                  value={formData.ward_id}
+                <Select 
+                  value={formData.ward_id} 
                   onValueChange={(value) => setFormData({ ...formData, ward_id: value })}
                 >
                   <SelectTrigger>
@@ -244,24 +260,35 @@ export function BedsManagement() {
                   </SelectContent>
                 </Select>
               </div>
+              
               <div className="space-y-2">
                 <Label htmlFor="status">Status</Label>
-                <Select
-                  value={formData.status}
-                  onValueChange={(value: "available" | "occupied" | "maintenance") => {
-                    setFormData({ ...formData, status: value })
-                  }}
+                <Select 
+                  value={formData.status} 
+                  onValueChange={(value) => setFormData({ ...formData, status: value })}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select status" />
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="available">Available</SelectItem>
                     <SelectItem value="occupied">Occupied</SelectItem>
                     <SelectItem value="maintenance">Maintenance</SelectItem>
+                    <SelectItem value="reserved">Reserved</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="notes">Notes</Label>
+                <Textarea
+                  id="notes"
+                  value={formData.notes}
+                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                  placeholder="Optional notes about this bed"
+                />
+              </div>
+              
               <div className="flex justify-end space-x-2">
                 <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
                   Cancel
@@ -284,13 +311,14 @@ export function BedsManagement() {
               <TableHead>Bed Number</TableHead>
               <TableHead>Ward</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead>Notes</TableHead>
               <TableHead>Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {beds.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className="text-center">
+                <TableCell colSpan={5} className="text-center">
                   No beds found
                 </TableCell>
               </TableRow>
@@ -298,16 +326,9 @@ export function BedsManagement() {
               beds.map((bed) => (
                 <TableRow key={bed.id}>
                   <TableCell>{bed.bed_number}</TableCell>
-                  <TableCell>{(bed.wards as any)?.name || bed.ward_id}</TableCell>
-                  <TableCell>
-                    <span className={`capitalize ${
-                      bed.status === 'available' ? 'text-green-600' :
-                      bed.status === 'maintenance' ? 'text-yellow-600' :
-                      'text-red-600'
-                    }`}>
-                      {bed.status}
-                    </span>
-                  </TableCell>
+                  <TableCell>{wardNames[bed.ward_id] || 'Unknown Ward'}</TableCell>
+                  <TableCell>{getStatusBadge(bed.status)}</TableCell>
+                  <TableCell>{bed.notes || '-'}</TableCell>
                   <TableCell>
                     <div className="flex gap-2">
                       <Button variant="outline" size="sm" onClick={() => handleEdit(bed)}>
@@ -330,4 +351,4 @@ export function BedsManagement() {
       )}
     </div>
   );
-} 
+}

@@ -1,14 +1,7 @@
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from 'react';
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { format } from "date-fns";
-import { PrescriptionForm } from "./PrescriptionForm";
-import { PrescriptionDetails } from "./PrescriptionDetails";
+import { useToast } from "@/components/ui/use-toast";
 import {
   Table,
   TableBody,
@@ -17,6 +10,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -34,7 +30,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, FileText, RefreshCcw, Search, Trash2, Calendar } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { format } from "date-fns";
+import { Eye, Trash, Edit, Plus, Search, FileText } from "lucide-react";
 
 interface Prescription {
   id: string;
@@ -42,8 +40,8 @@ interface Prescription {
   doctor_id: string | null;
   prescription_date: string;
   diagnosis: string | null;
+  status: string;
   notes: string | null;
-  status: string | null;
   patient_name?: string;
   doctor_name?: string;
 }
@@ -52,14 +50,12 @@ export function PrescriptionsList() {
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [filteredPrescriptions, setFilteredPrescriptions] = useState<Prescription[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isAddingPrescription, setIsAddingPrescription] = useState(false);
-  const [isViewingPrescription, setIsViewingPrescription] = useState(false);
-  const [currentPrescription, setCurrentPrescription] = useState<Prescription | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [isDetailView, setIsDetailView] = useState(false);
+  const [currentPrescriptionId, setCurrentPrescriptionId] = useState<string | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [prescriptionToDelete, setPrescriptionToDelete] = useState<Prescription | null>(null);
-  
   const { toast } = useToast();
 
   useEffect(() => {
@@ -68,27 +64,14 @@ export function PrescriptionsList() {
 
   useEffect(() => {
     if (prescriptions.length > 0) {
-      let filtered = [...prescriptions];
-      
-      if (searchTerm) {
-        filtered = filtered.filter(prescription => 
-          prescription.patient_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          prescription.doctor_name?.toLowerCase().includes(searchTerm.toLowerCase())
-        );
-      }
-      
-      if (statusFilter) {
-        filtered = filtered.filter(prescription => prescription.status === statusFilter);
-      }
-      
-      setFilteredPrescriptions(filtered);
+      filterPrescriptions();
     }
-  }, [prescriptions, searchTerm, statusFilter]);
+  }, [prescriptions, statusFilter, searchTerm]);
 
   const fetchPrescriptions = async () => {
     setIsLoading(true);
     try {
-      // Fetch prescriptions joined with patient and doctor information
+      // Join with patients and doctors tables to get names
       const { data, error } = await supabase
         .from('prescriptions')
         .select(`
@@ -100,17 +83,19 @@ export function PrescriptionsList() {
 
       if (error) throw error;
 
-      // Process the data to include patient and doctor names directly in the prescription objects
-      const processedData = data?.map(item => ({
-        ...item,
-        patient_name: item.patients ? `${item.patients.first_name} ${item.patients.last_name}` : 'Unknown Patient',
-        doctor_name: item.doctors ? item.doctors.name : 'Unknown Doctor'
+      // Process data to include patient and doctor names
+      const processedData = data.map(prescription => ({
+        ...prescription,
+        patient_name: prescription.patients ? 
+          `${prescription.patients.first_name} ${prescription.patients.last_name}` : 
+          'Unknown Patient',
+        doctor_name: prescription.doctors?.name || 'Unknown Doctor'
       }));
 
-      setPrescriptions(processedData || []);
-      setFilteredPrescriptions(processedData || []);
-    } catch (error) {
-      console.error("Error fetching prescriptions:", error);
+      setPrescriptions(processedData);
+      setFilteredPrescriptions(processedData);
+    } catch (error: any) {
+      console.error('Error fetching prescriptions:', error);
       toast({
         variant: "destructive",
         title: "Error",
@@ -121,30 +106,50 @@ export function PrescriptionsList() {
     }
   };
 
-  const handleViewPrescription = (prescription: Prescription) => {
-    setCurrentPrescription(prescription);
-    setIsViewingPrescription(true);
+  const filterPrescriptions = () => {
+    let filtered = [...prescriptions];
+    
+    // Filter by status if selected
+    if (statusFilter) {
+      filtered = filtered.filter(p => p.status === statusFilter);
+    }
+    
+    // Filter by search term (patient name, doctor name, or diagnosis)
+    if (searchTerm) {
+      const search = searchTerm.toLowerCase();
+      filtered = filtered.filter(p => 
+        p.patient_name?.toLowerCase().includes(search) ||
+        p.doctor_name?.toLowerCase().includes(search) ||
+        p.diagnosis?.toLowerCase().includes(search)
+      );
+    }
+    
+    setFilteredPrescriptions(filtered);
+  };
+
+  const confirmDelete = (prescription: Prescription) => {
+    setPrescriptionToDelete(prescription);
+    setIsDeleteDialogOpen(true);
   };
 
   const handleDelete = async () => {
     if (!prescriptionToDelete) return;
-    
+
     try {
-      // Delete prescription (cascade will handle prescription items due to foreign key)
       const { error } = await supabase
         .from('prescriptions')
         .delete()
         .eq('id', prescriptionToDelete.id);
 
       if (error) throw error;
-
+      
       setPrescriptions(prescriptions.filter(p => p.id !== prescriptionToDelete.id));
       toast({
         title: "Prescription Deleted",
         description: "The prescription has been successfully deleted."
       });
-    } catch (error) {
-      console.error("Error deleting prescription:", error);
+    } catch (error: any) {
+      console.error('Error deleting prescription:', error);
       toast({
         variant: "destructive",
         title: "Error",
@@ -156,163 +161,139 @@ export function PrescriptionsList() {
     }
   };
 
-  const confirmDelete = (prescription: Prescription) => {
-    setPrescriptionToDelete(prescription);
-    setIsDeleteDialogOpen(true);
-  };
-
-  const handlePrescriptionSuccess = () => {
-    setIsAddingPrescription(false);
-    setIsViewingPrescription(false);
-    setCurrentPrescription(null);
-    fetchPrescriptions();
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'active':
+        return <Badge>Active</Badge>;
+      case 'completed':
+        return <Badge className="bg-green-600">Completed</Badge>;
+      case 'cancelled':
+        return <Badge variant="destructive">Cancelled</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
   };
 
   return (
     <div className="space-y-4">
-      {isAddingPrescription ? (
-        <PrescriptionForm onCancel={() => setIsAddingPrescription(false)} onSuccess={handlePrescriptionSuccess} />
-      ) : isViewingPrescription && currentPrescription ? (
-        <PrescriptionDetails 
-          prescriptionId={currentPrescription.id}
-          onBack={() => {
-            setIsViewingPrescription(false);
-            setCurrentPrescription(null);
-          }} 
-          onUpdate={handlePrescriptionSuccess}
-        />
-      ) : (
-        <>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <div>
-                <CardTitle>Prescriptions</CardTitle>
-                <CardDescription>
-                  View and manage patient prescriptions
-                </CardDescription>
-              </div>
-              <Button onClick={() => setIsAddingPrescription(true)}>
-                <Plus className="mr-2 h-4 w-4" /> New Prescription
-              </Button>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-col space-y-4 md:flex-row md:space-y-0 md:space-x-4 mb-4">
-                <div className="relative md:w-2/3">
-                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Search by patient or doctor name..."
-                    className="pl-8"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                  />
-                </div>
-                <Select value={statusFilter} onValueChange={setStatusFilter} className="md:w-1/3">
-                  <SelectTrigger>
-                    <SelectValue placeholder="Filter by status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">All Statuses</SelectItem>
-                    <SelectItem value="active">Active</SelectItem>
-                    <SelectItem value="completed">Completed</SelectItem>
-                    <SelectItem value="cancelled">Cancelled</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button variant="outline" onClick={fetchPrescriptions} className="md:w-auto">
-                  <RefreshCcw className="mr-2 h-4 w-4" /> Refresh
-                </Button>
-              </div>
+      <div className="flex flex-col md:flex-row justify-between gap-4">
+        <div className="relative w-full md:w-64">
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search prescriptions..."
+            className="pl-8"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+        
+        <div className="flex gap-2">
+          <Select value={statusFilter} onValueChange={setStatusFilter} className="w-40">
+            <SelectTrigger>
+              <SelectValue placeholder="All Statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">All Statuses</SelectItem>
+              <SelectItem value="active">Active</SelectItem>
+              <SelectItem value="completed">Completed</SelectItem>
+              <SelectItem value="cancelled">Cancelled</SelectItem>
+            </SelectContent>
+          </Select>
+          
+          <Button variant="outline" onClick={() => fetchPrescriptions()}>
+            Refresh
+          </Button>
+          
+          <Button>
+            <Plus className="mr-2 h-4 w-4" /> New Prescription
+          </Button>
+        </div>
+      </div>
 
-              {isLoading ? (
-                <div className="flex justify-center items-center py-10">
-                  <RefreshCcw className="h-8 w-8 animate-spin text-primary" />
-                </div>
-              ) : filteredPrescriptions.length === 0 ? (
-                <div className="text-center py-10">
-                  <p className="text-muted-foreground">No prescriptions found. Create a new prescription or adjust your filters.</p>
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Patient</TableHead>
-                      <TableHead>Doctor</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Diagnosis</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredPrescriptions.map((prescription) => {
-                      const statusVariant = 
-                        prescription.status === "active" ? "secondary" : 
-                        prescription.status === "completed" ? "success" : "destructive";
-                      
-                      return (
-                        <TableRow key={prescription.id}>
-                          <TableCell className="font-medium">{prescription.patient_name}</TableCell>
-                          <TableCell>{prescription.doctor_name}</TableCell>
-                          <TableCell>
-                            <div className="flex items-center">
-                              <Calendar className="mr-2 h-4 w-4 text-muted-foreground" />
-                              {format(new Date(prescription.prescription_date), "MMM d, yyyy")}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant={statusVariant}>
-                              {prescription.status || "Unknown"}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>{prescription.diagnosis || "N/A"}</TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex justify-end space-x-2">
-                              <Button 
-                                variant="outline" 
-                                size="sm" 
-                                onClick={() => handleViewPrescription(prescription)}
-                              >
-                                <FileText className="h-4 w-4" />
-                              </Button>
-                              <Button 
-                                variant="outline" 
-                                size="sm" 
-                                onClick={() => confirmDelete(prescription)}
-                              >
-                                <Trash2 className="h-4 w-4 text-destructive" />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Prescriptions</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="text-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+              <p className="mt-2">Loading prescriptions...</p>
+            </div>
+          ) : filteredPrescriptions.length === 0 ? (
+            <div className="text-center py-8">
+              <FileText className="h-12 w-12 mx-auto text-muted-foreground" />
+              <p className="mt-2 text-muted-foreground">
+                No prescriptions found. {searchTerm || statusFilter ? 'Try adjusting your filters.' : ''}
+              </p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Patient</TableHead>
+                  <TableHead>Prescribed By</TableHead>
+                  <TableHead>Diagnosis</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredPrescriptions.map((prescription) => (
+                  <TableRow key={prescription.id}>
+                    <TableCell>
+                      {format(new Date(prescription.prescription_date), "MMM d, yyyy")}
+                    </TableCell>
+                    <TableCell className="font-medium">{prescription.patient_name}</TableCell>
+                    <TableCell>{prescription.doctor_name}</TableCell>
+                    <TableCell>{prescription.diagnosis || 'N/A'}</TableCell>
+                    <TableCell>{getStatusBadge(prescription.status)}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end space-x-2">
+                        <Button variant="outline" size="sm" onClick={() => {
+                          setCurrentPrescriptionId(prescription.id);
+                          setIsDetailView(true);
+                        }}>
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                        <Button variant="outline" size="sm">
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={() => confirmDelete(prescription)}
+                        >
+                          <Trash className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
-          <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Delete Prescription</AlertDialogTitle>
-                <AlertDialogDescription>
-                  Are you sure you want to delete this prescription for {prescriptionToDelete?.patient_name}? 
-                  This action cannot be undone.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction 
-                  onClick={handleDelete}
-                  className="bg-destructive text-destructive-foreground"
-                >
-                  Delete
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </>
-      )}
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this prescription? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

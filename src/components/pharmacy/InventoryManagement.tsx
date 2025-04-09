@@ -1,9 +1,8 @@
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from 'react';
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/components/ui/use-toast";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -14,13 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,9 +24,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, Edit2, Trash2, RefreshCcw, Search, AlertTriangle } from "lucide-react";
+import { Plus, Edit, Trash, Search, AlertTriangle } from "lucide-react";
 import { MedicationForm } from "./MedicationForm";
-import { format } from "date-fns";
 
 interface Medication {
   id: string;
@@ -160,8 +152,8 @@ export function InventoryManagement() {
 
   const getStockStatus = (stockLevel: number) => {
     if (stockLevel <= 0) return { status: "Out of Stock", variant: "destructive" };
-    if (stockLevel < 10) return { status: "Low Stock", variant: "warning" };
-    return { status: "In Stock", variant: "success" };
+    if (stockLevel < 10) return { status: "Low Stock", variant: "secondary" };
+    return { status: "In Stock", variant: "secondary" };
   };
 
   return (
@@ -181,9 +173,6 @@ export function InventoryManagement() {
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <div>
               <CardTitle>Pharmacy Inventory</CardTitle>
-              <CardDescription>
-                Manage medication stock levels and inventory
-              </CardDescription>
             </div>
             <Button onClick={() => setIsAddingMedication(true)}>
               <Plus className="mr-2 h-4 w-4" /> Add Medication
@@ -201,13 +190,13 @@ export function InventoryManagement() {
                 />
               </div>
               <Button variant="outline" onClick={fetchMedications} className="ml-2">
-                <RefreshCcw className="h-4 w-4" />
+                Refresh
               </Button>
             </div>
 
             {isLoading ? (
               <div className="flex justify-center items-center py-10">
-                <RefreshCcw className="h-8 w-8 animate-spin text-primary" />
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
               </div>
             ) : filteredMedications.length === 0 ? (
               <div className="text-center py-10">
@@ -241,11 +230,11 @@ export function InventoryManagement() {
                           <TableCell>
                             {stock} units
                             {stock < 10 && (
-                              <AlertTriangle className="h-4 w-4 text-warning inline-block ml-2" />
+                              <AlertTriangle className="h-4 w-4 text-secondary inline-block ml-2" />
                             )}
                           </TableCell>
                           <TableCell>
-                            <Badge variant={variant as any}>
+                            <Badge variant={variant}>
                               {status}
                             </Badge>
                           </TableCell>
@@ -256,14 +245,14 @@ export function InventoryManagement() {
                                 size="sm" 
                                 onClick={() => handleEdit(medication)}
                               >
-                                <Edit2 className="h-4 w-4" />
+                                <Edit className="h-4 w-4" />
                               </Button>
                               <Button 
                                 variant="outline" 
                                 size="sm" 
                                 onClick={() => confirmDelete(medication)}
                               >
-                                <Trash2 className="h-4 w-4 text-destructive" />
+                                <Trash className="h-4 w-4 text-destructive" />
                               </Button>
                             </div>
                           </TableCell>

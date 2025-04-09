@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -15,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/components/ui/use-toast";
 
 const medicationSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
@@ -41,6 +43,7 @@ interface MedicationFormProps {
 
 export function MedicationForm({ medication, onCancel, onSuccess }: MedicationFormProps) {
   const [isLoading, setIsLoading] = React.useState(false);
+  const { toast } = useToast();
 
   const form = useForm<MedicationFormData>({
     resolver: zodResolver(medicationSchema),
@@ -63,6 +66,10 @@ export function MedicationForm({ medication, onCancel, onSuccess }: MedicationFo
           .eq('id', medication.id);
 
         if (error) throw error;
+        toast({
+          title: "Success",
+          description: "Medication updated successfully"
+        });
       } else {
         // Insert new medication
         const { error } = await supabase
@@ -70,11 +77,20 @@ export function MedicationForm({ medication, onCancel, onSuccess }: MedicationFo
           .insert([data]);
 
         if (error) throw error;
+        toast({
+          title: "Success",
+          description: "Medication added successfully"
+        });
       }
 
       onSuccess();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error saving medication:', error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message || "Failed to save medication"
+      });
     } finally {
       setIsLoading(false);
     }
@@ -171,4 +187,4 @@ export function MedicationForm({ medication, onCancel, onSuccess }: MedicationFo
       </CardContent>
     </Card>
   );
-} 
+}

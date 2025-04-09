@@ -1,4 +1,5 @@
-import React from 'react';
+
+import React, { useState, useEffect } from 'react';
 import { supabase } from "@/integrations/supabase/client";
 import {
   Table,
@@ -31,18 +32,18 @@ interface Ward {
 }
 
 export function WardsManagement() {
-  const [wards, setWards] = React.useState<Ward[]>([]);
-  const [isLoading, setIsLoading] = React.useState(true);
-  const [isDialogOpen, setIsDialogOpen] = React.useState(false);
-  const [selectedWard, setSelectedWard] = React.useState<Ward | null>(null);
-  const [formData, setFormData] = React.useState({
+  const [wards, setWards] = useState<Ward[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [selectedWard, setSelectedWard] = useState<Ward | null>(null);
+  const [formData, setFormData] = useState({
     name: '',
     capacity: '',
     description: ''
   });
   const { toast } = useToast();
 
-  React.useEffect(() => {
+  useEffect(() => {
     fetchWards();
   }, []);
 
@@ -255,4 +256,4 @@ export function WardsManagement() {
       )}
     </div>
   );
-} 
+}

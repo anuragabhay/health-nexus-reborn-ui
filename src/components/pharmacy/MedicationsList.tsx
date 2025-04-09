@@ -1,5 +1,6 @@
-import React from 'react';
-import { createClient } from '@supabase/supabase-js';
+
+import React, { useState, useEffect } from 'react';
+import { supabase } from "@/integrations/supabase/client";
 import {
   Table,
   TableBody,
@@ -19,57 +20,62 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-
-// Initialize Supabase client
-const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY
-);
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { Edit, Trash, Search, Plus } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface Medication {
   id: string;
   name: string;
-  quantity: number;
-  expiry_date: string;
-  manufacturer: string;
-  created_at?: string;
-}
-
-interface MedicationFormData {
-  name: string;
-  quantity: number;
-  expiry_date: string;
-  manufacturer: string;
+  description: string | null;
+  dosage: string | null;
+  price: number | null;
 }
 
 export function MedicationsList() {
-  const [medications, setMedications] = React.useState<Medication[]>([]);
-  const [searchTerm, setSearchTerm] = React.useState('');
-  const [isLoading, setIsLoading] = React.useState(true);
-  const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
-  const [formData, setFormData] = React.useState<MedicationFormData>({
+  const [medications, setMedications] = useState<Medication[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [currentMedication, setCurrentMedication] = useState<Medication | null>(null);
+  const [formData, setFormData] = useState({
     name: '',
-    quantity: 0,
-    expiry_date: '',
-    manufacturer: '',
+    description: '',
+    dosage: '',
+    price: ''
   });
   const { toast } = useToast();
 
-  // Fetch medications from Supabase
+  useEffect(() => {
+    fetchMedications();
+  }, []);
+
   const fetchMedications = async () => {
     try {
+      setIsLoading(true);
       const { data, error } = await supabase
         .from('medications')
         .select('*')
-        .order('created_at', { ascending: false });
+        .order('name');
 
       if (error) throw error;
       setMedications(data || []);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error fetching medications:', error);
       toast({
         title: "Error",
-        description: "Failed to fetch medications",
+        description: error.message || "Failed to fetch medications",
         variant: "destructive",
       });
     } finally {
@@ -77,184 +83,284 @@ export function MedicationsList() {
     }
   };
 
-  React.useEffect(() => {
-    fetchMedications();
-  }, []);
-
-  const handleAddMedication = async (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      const { data, error } = await supabase
-        .from('medications')
-        .insert([formData])
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      setMedications([data, ...medications]);
-      setIsAddDialogOpen(false);
-      setFormData({
-        name: '',
-        quantity: 0,
-        expiry_date: '',
-        manufacturer: '',
-      });
-
+    
+    if (!formData.name.trim()) {
       toast({
-        title: "Success",
-        description: "Medication added successfully",
+        title: "Validation Error",
+        description: "Medication name is required",
+        variant: "destructive",
       });
-    } catch (error) {
-      console.error('Error adding medication:', error);
+      return;
+    }
+
+    try {
+      const medicationData = {
+        name: formData.name.trim(),
+        description: formData.description.trim() || null,
+        dosage: formData.dosage.trim() || null,
+        price: formData.price ? parseFloat(formData.price) : null
+      };
+
+      if (currentMedication) {
+        const { error } = await supabase
+          .from('medications')
+          .update(medicationData)
+          .eq('id', currentMedication.id);
+
+        if (error) throw error;
+        toast({ title: "Success", description: "Medication updated successfully" });
+      } else {
+        const { error } = await supabase
+          .from('medications')
+          .insert([medicationData]);
+
+        if (error) throw error;
+        toast({ title: "Success", description: "Medication added successfully" });
+      }
+      
+      setIsFormOpen(false);
+      resetForm();
+      fetchMedications();
+    } catch (error: any) {
+      console.error('Error saving medication:', error);
       toast({
         title: "Error",
-        description: "Failed to add medication",
+        description: error.message || "Failed to save medication",
         variant: "destructive",
       });
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('Are you sure you want to delete this medication?')) return;
+  const handleEdit = (medication: Medication) => {
+    setCurrentMedication(medication);
+    setFormData({
+      name: medication.name,
+      description: medication.description || '',
+      dosage: medication.dosage || '',
+      price: medication.price ? medication.price.toString() : ''
+    });
+    setIsFormOpen(true);
+  };
+
+  const confirmDelete = (medication: Medication) => {
+    setCurrentMedication(medication);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const handleDelete = async () => {
+    if (!currentMedication) return;
 
     try {
       const { error } = await supabase
         .from('medications')
         .delete()
-        .eq('id', id);
+        .eq('id', currentMedication.id);
 
       if (error) throw error;
-
-      setMedications(medications.filter(med => med.id !== id));
-      toast({
-        title: "Success",
-        description: "Medication deleted successfully",
+      toast({ 
+        title: "Success", 
+        description: "Medication deleted successfully" 
       });
-    } catch (error) {
+      fetchMedications();
+    } catch (error: any) {
       console.error('Error deleting medication:', error);
       toast({
         title: "Error",
-        description: "Failed to delete medication",
+        description: error.message || "Failed to delete medication",
         variant: "destructive",
       });
+    } finally {
+      setIsDeleteDialogOpen(false);
     }
   };
 
-  const filteredMedications = medications.filter(med =>
-    med.name.toLowerCase().includes(searchTerm.toLowerCase())
+  const resetForm = () => {
+    setCurrentMedication(null);
+    setFormData({
+      name: '',
+      description: '',
+      dosage: '',
+      price: ''
+    });
+  };
+
+  const filteredMedications = medications.filter(med => 
+    med.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (med.description && med.description.toLowerCase().includes(searchTerm.toLowerCase())) ||
+    (med.dosage && med.dosage.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold">Medications List</h2>
-        <div className="flex gap-4">
+        <div className="relative w-64">
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search medications..."
+            className="pl-8"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-64"
           />
-          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-            <DialogTrigger asChild>
-              <Button>Add Medication</Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Add New Medication</DialogTitle>
-              </DialogHeader>
-              <form onSubmit={handleAddMedication} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name">Name</Label>
-                  <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="quantity">Quantity</Label>
-                  <Input
-                    id="quantity"
-                    type="number"
-                    value={formData.quantity}
-                    onChange={(e) => setFormData({ ...formData, quantity: parseInt(e.target.value) })}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="expiry_date">Expiry Date</Label>
-                  <Input
-                    id="expiry_date"
-                    type="date"
-                    value={formData.expiry_date}
-                    onChange={(e) => setFormData({ ...formData, expiry_date: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="manufacturer">Manufacturer</Label>
-                  <Input
-                    id="manufacturer"
-                    value={formData.manufacturer}
-                    onChange={(e) => setFormData({ ...formData, manufacturer: e.target.value })}
-                    required
-                  />
-                </div>
-                <Button type="submit" className="w-full">Add Medication</Button>
-              </form>
-            </DialogContent>
-          </Dialog>
         </div>
+        <Button onClick={() => {
+          resetForm();
+          setIsFormOpen(true);
+        }}>
+          <Plus className="mr-2 h-4 w-4" /> Add Medication
+        </Button>
       </div>
 
       {isLoading ? (
-        <div className="text-center py-4">Loading medications...</div>
+        <div className="text-center py-8">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <p className="mt-2">Loading medications...</p>
+        </div>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Quantity</TableHead>
-              <TableHead>Expiry Date</TableHead>
-              <TableHead>Manufacturer</TableHead>
-              <TableHead>Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredMedications.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center">
-                  No medications found
-                </TableCell>
-              </TableRow>
-            ) : (
-              filteredMedications.map((medication) => (
-                <TableRow key={medication.id}>
-                  <TableCell>{medication.name}</TableCell>
-                  <TableCell>{medication.quantity}</TableCell>
-                  <TableCell>{new Date(medication.expiry_date).toLocaleDateString()}</TableCell>
-                  <TableCell>{medication.manufacturer}</TableCell>
-                  <TableCell>
-                    <div className="flex gap-2">
-                      <Button variant="outline" size="sm">Edit</Button>
-                      <Button 
-                        variant="destructive" 
-                        size="sm"
-                        onClick={() => handleDelete(medication.id)}
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                  </TableCell>
+        <Card>
+          <CardHeader>
+            <CardTitle>Medications</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Dosage</TableHead>
+                  <TableHead>Description</TableHead>
+                  <TableHead>Price</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+              </TableHeader>
+              <TableBody>
+                {filteredMedications.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center py-6">
+                      {searchTerm 
+                        ? "No medications found matching your search" 
+                        : "No medications found. Add your first medication."
+                      }
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredMedications.map((medication) => (
+                    <TableRow key={medication.id}>
+                      <TableCell className="font-medium">{medication.name}</TableCell>
+                      <TableCell>{medication.dosage || '-'}</TableCell>
+                      <TableCell>{medication.description || '-'}</TableCell>
+                      <TableCell>
+                        {medication.price !== null ? `$${medication.price.toFixed(2)}` : '-'}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end space-x-2">
+                          <Button variant="outline" size="sm" onClick={() => handleEdit(medication)}>
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            onClick={() => confirmDelete(medication)}
+                          >
+                            <Trash className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       )}
+
+      {/* Add/Edit Form Dialog */}
+      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {currentMedication ? 'Edit Medication' : 'Add New Medication'}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleFormSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="name">Name</Label>
+              <Input
+                id="name"
+                placeholder="Medication name"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="dosage">Dosage</Label>
+              <Input
+                id="dosage"
+                placeholder="e.g., 500mg, 10ml"
+                value={formData.dosage}
+                onChange={(e) => setFormData({ ...formData, dosage: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="description">Description</Label>
+              <Textarea
+                id="description"
+                placeholder="Medication description"
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="price">Price ($)</Label>
+              <Input
+                id="price"
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="0.00"
+                value={formData.price}
+                onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+              />
+            </div>
+            <div className="flex justify-end pt-2 space-x-2">
+              <Button 
+                type="button" 
+                variant="outline" 
+                onClick={() => {
+                  resetForm();
+                  setIsFormOpen(false);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit">
+                {currentMedication ? 'Update' : 'Add'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete {currentMedication?.name}. 
+              This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
