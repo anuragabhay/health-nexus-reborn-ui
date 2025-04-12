@@ -1,10 +1,9 @@
-
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { PlusCircle, Search, Filter, Eye, Pencil, Trash2 } from "lucide-react";
+import { PlusCircle, Search, Eye, Pencil, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { 
   Dialog, 
@@ -82,7 +81,6 @@ export function PrescriptionsList() {
   const [currentPrescription, setCurrentPrescription] = useState<Prescription | null>(null);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
 
-  // Fetch prescriptions with patient and doctor names
   const { data: prescriptions, isLoading: prescriptionsLoading } = useQuery({
     queryKey: ["prescriptions"],
     queryFn: async () => {
@@ -95,7 +93,6 @@ export function PrescriptionsList() {
         throw error;
       }
 
-      // Fetch patients and doctors separately to join the data
       const { data: patients } = await supabase
         .from("patients")
         .select("id, first_name, last_name");
@@ -104,7 +101,6 @@ export function PrescriptionsList() {
         .from("doctors")
         .select("id, name");
 
-      // Join the data
       return data.map((prescription: Prescription) => {
         const patient = patients?.find(p => p.id === prescription.patient_id);
         const doctor = doctors?.find(d => d.id === prescription.doctor_id);
@@ -118,7 +114,6 @@ export function PrescriptionsList() {
     },
   });
 
-  // Fetch patients for the dropdown
   const { data: patients } = useQuery({
     queryKey: ["patients"],
     queryFn: async () => {
@@ -136,7 +131,6 @@ export function PrescriptionsList() {
     },
   });
 
-  // Fetch doctors for the dropdown
   const { data: doctors } = useQuery({
     queryKey: ["doctors"],
     queryFn: async () => {
@@ -154,8 +148,7 @@ export function PrescriptionsList() {
     },
   });
 
-  // Fetch medications for the dropdown
-  const { data: medications } = useQuery({
+  const { data: medicationOptions } = useQuery({
     queryKey: ["medications"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -172,7 +165,6 @@ export function PrescriptionsList() {
     },
   });
 
-  // Fetch prescription items
   const { data: prescriptionItems, isLoading: itemsLoading } = useQuery({
     queryKey: ["prescription-items", currentPrescription?.id],
     queryFn: async () => {
@@ -195,7 +187,6 @@ export function PrescriptionsList() {
 
   const createPrescription = useMutation({
     mutationFn: async (data: any) => {
-      // First create the prescription
       const { data: prescription, error } = await supabase
         .from("prescriptions")
         .insert({
@@ -213,7 +204,6 @@ export function PrescriptionsList() {
         throw error;
       }
 
-      // Then create the prescription items
       if (data.medications && data.medications.length > 0) {
         const items = data.medications.map((med: any) => ({
           prescription_id: prescription[0].id,
@@ -242,7 +232,7 @@ export function PrescriptionsList() {
       toast.success("Prescription created successfully");
       setIsAddDialogOpen(false);
       form.reset();
-      setMedications([]);
+      setMedicationsList([]);
       queryClient.invalidateQueries({ queryKey: ["prescriptions"] });
     },
     onError: (error) => {
@@ -285,7 +275,6 @@ export function PrescriptionsList() {
     mutationFn: async () => {
       if (!currentPrescription) return null;
 
-      // First delete all prescription items
       const { error: itemsError } = await supabase
         .from("prescription_items")
         .delete()
@@ -296,7 +285,6 @@ export function PrescriptionsList() {
         throw itemsError;
       }
 
-      // Then delete the prescription
       const { error } = await supabase
         .from("prescriptions")
         .delete()
@@ -347,7 +335,7 @@ export function PrescriptionsList() {
     instructions: "",
   });
 
-  const [medications, setMedications] = useState<any[]>([]);
+  const [medicationsList, setMedicationsList] = useState<any[]>([]);
 
   const handleAddMedication = () => {
     if (!medicationForm.name) {
@@ -365,7 +353,7 @@ export function PrescriptionsList() {
       return;
     }
 
-    setMedications([...medications, { ...medicationForm, id: Date.now().toString() }]);
+    setMedicationsList([...medicationsList, { ...medicationForm, id: Date.now().toString() }]);
     setMedicationForm({
       medication_id: "",
       name: "",
@@ -378,13 +366,13 @@ export function PrescriptionsList() {
   };
 
   const handleRemoveMedication = (id: string) => {
-    setMedications(medications.filter(med => med.id !== id));
+    setMedicationsList(medicationsList.filter(med => med.id !== id));
   };
 
   const handleMedicationSelected = (id: string) => {
     if (!id) return;
     
-    const selected = medications?.find(med => med.id === id);
+    const selected = medicationOptions?.find(med => med.id === id);
     if (selected) {
       setMedicationForm({
         ...medicationForm,
@@ -396,14 +384,14 @@ export function PrescriptionsList() {
   };
 
   const onSubmit = (data: any) => {
-    if (medications.length === 0) {
+    if (medicationsList.length === 0) {
       toast.error("Please add at least one medication");
       return;
     }
 
     createPrescription.mutate({
       ...data,
-      medications,
+      medications: medicationsList,
     });
   };
 
@@ -542,7 +530,6 @@ export function PrescriptionsList() {
         )}
       </Card>
 
-      {/* View Prescription Dialog */}
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
         <DialogContent className="sm:max-w-[700px]">
           <DialogHeader>
@@ -639,7 +626,6 @@ export function PrescriptionsList() {
         </DialogContent>
       </Dialog>
 
-      {/* Add Prescription Dialog */}
       <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
         <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -779,7 +765,7 @@ export function PrescriptionsList() {
                   </Button>
                 </div>
                 
-                {medications.length > 0 && (
+                {medicationsList.length > 0 && (
                   <div className="mt-4">
                     <h4 className="text-sm font-medium mb-2">Added Medications</h4>
                     <Table>
@@ -793,7 +779,7 @@ export function PrescriptionsList() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {medications.map((med) => (
+                        {medicationsList.map((med) => (
                           <TableRow key={med.id}>
                             <TableCell>{med.name}</TableCell>
                             <TableCell>{med.dosage}</TableCell>
@@ -843,7 +829,6 @@ export function PrescriptionsList() {
         </DialogContent>
       </Dialog>
 
-      {/* Edit Prescription Dialog */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
@@ -953,7 +938,6 @@ export function PrescriptionsList() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Prescription Dialog */}
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>

@@ -134,8 +134,8 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {mainMenuItems.map((item) => (
-                <SidebarMenuItem key={item.path} active={location.pathname === item.path}>
-                  <SidebarMenuButton asChild>
+                <SidebarMenuItem key={item.path}>
+                  <SidebarMenuButton asChild className={location.pathname === item.path ? "bg-accent" : ""}>
                     <Link to={item.path} className="flex gap-3 items-center">
                       <item.icon className="h-4 w-4" />
                       <span>{item.title}</span>
@@ -152,8 +152,8 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {utilityMenuItems.map((item) => (
-                <SidebarMenuItem key={item.path} active={location.pathname === item.path}>
-                  <SidebarMenuButton asChild>
+                <SidebarMenuItem key={item.path}>
+                  <SidebarMenuButton asChild className={location.pathname === item.path ? "bg-accent" : ""}>
                     <Link to={item.path} className="flex gap-3 items-center">
                       <item.icon className="h-4 w-4" />
                       <span>{item.title}</span>
