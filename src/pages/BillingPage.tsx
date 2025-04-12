@@ -1,4 +1,3 @@
-
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -98,7 +97,6 @@ function BillingPage() {
   const { data: patients, isLoading: patientsLoading } = useQuery({
     queryKey: ["patients"],
     queryFn: async () => {
-      // We need to handle the fact that 'patient_type' might not exist in the patients table
       const { data, error } = await supabase
         .from("patients")
         .select("id, first_name, last_name");
@@ -108,10 +106,9 @@ function BillingPage() {
         throw error;
       }
       
-      // Since patient_type doesn't exist, we'll assume a default value of "OPD"
       return data.map(patient => ({
         ...patient,
-        patient_type: "OPD" // Set default patient type
+        patient_type: "OPD"
       })) as Patient[];
     },
   });
@@ -119,7 +116,6 @@ function BillingPage() {
   const { data: billings, isLoading: billingsLoading, refetch: refetchBillings } = useQuery({
     queryKey: ["billings"],
     queryFn: async () => {
-      // First fetch all billings
       const { data: billingsData, error: billingsError } = await supabase
         .from("billings")
         .select("*")
@@ -130,18 +126,15 @@ function BillingPage() {
         throw billingsError;
       }
 
-      // Then fetch all patients to get their names
       const { data: patientsData, error: patientsError } = await supabase
         .from("patients")
         .select("id, first_name, last_name");
 
       if (patientsError) {
         console.error("Error fetching patients:", patientsError);
-        // Return billings without patient names
         return billingsData as Billing[];
       }
 
-      // Map patient names to billings
       const billingsWithPatientNames = billingsData.map((billing: any) => {
         const patient = patientsData.find((p) => p.id === billing.patient_id);
         return {
@@ -149,7 +142,7 @@ function BillingPage() {
           patient_name: patient 
             ? `${patient.first_name} ${patient.last_name}`
             : "Unknown Patient",
-          patient_type: billing.patient_type || "OPD" // Use existing patient_type or default to "OPD"
+          patient_type: billing.patient_type || "OPD"
         };
       });
 
@@ -159,10 +152,8 @@ function BillingPage() {
 
   const createBillingMutation = useMutation({
     mutationFn: async (formData: any) => {
-      // Extract billing items and prepare them for insertion
       const { items, ...billingData } = formData;
 
-      // Create the billing record
       const { data: newBilling, error: billingError } = await supabase
         .from("billings")
         .insert([billingData])
@@ -173,7 +164,6 @@ function BillingPage() {
         throw billingError;
       }
 
-      // Create billing items
       if (items && items.length > 0) {
         const billingItems = items.map((item: any) => ({
           billing_id: newBilling.id,
@@ -226,7 +216,6 @@ function BillingPage() {
 
   const deleteBillingMutation = useMutation({
     mutationFn: async (id: string) => {
-      // First delete associated billing items
       const { error: itemsError } = await supabase
         .from("billing_items")
         .delete()
@@ -234,7 +223,6 @@ function BillingPage() {
         
       if (itemsError) throw itemsError;
       
-      // Then delete the billing record
       const { error } = await supabase
         .from("billings")
         .delete()
@@ -301,7 +289,6 @@ function BillingPage() {
     }).format(amount);
   };
 
-  // Filter billings by tab
   const getFilteredBillingsByTab = () => {
     if (!billings) return [];
     
@@ -321,21 +308,17 @@ function BillingPage() {
     }
   };
 
-  // Filter and sort billings
   const sortedAndFilteredBillings = getFilteredBillingsByTab()
     ?.filter((billing) => {
-      // Apply search term filter
       const matchesSearch = 
         (billing.invoice_number?.toLowerCase().includes(searchTerm.toLowerCase())) ||
         (billing.patient_name?.toLowerCase().includes(searchTerm.toLowerCase())) ||
         (billing.payment_method?.toLowerCase().includes(searchTerm.toLowerCase()));
 
-      // Apply status filter if set
       const matchesStatus = 
         !statusFilter || 
         billing.payment_status === statusFilter;
       
-      // Apply patient type filter if set
       const matchesPatientType =
         !patientTypeFilter ||
         billing.patient_type === patientTypeFilter;
@@ -344,12 +327,10 @@ function BillingPage() {
     })
     ?.sort((a, b) => {
       if (sortConfig.key === "total_amount" || sortConfig.key === "paid_amount") {
-        // Handle numeric sorting
         const valueA = a[sortConfig.key as keyof Billing] as number || 0;
         const valueB = b[sortConfig.key as keyof Billing] as number || 0;
         return sortConfig.direction === "asc" ? valueA - valueB : valueB - valueA;
       } else {
-        // Handle string sorting
         const valueA = String(a[sortConfig.key as keyof Billing] || "");
         const valueB = String(b[sortConfig.key as keyof Billing] || "");
         return sortConfig.direction === "asc" 
@@ -392,8 +373,7 @@ function BillingPage() {
     }
   }, [selectedBilling, isEditDialogOpen, editForm]);
 
-  const onAddSubmit = (data: any) => {
-    // Sample implementation - in a real app, items would be dynamically added by user
+  const onSubmit = (data: any) => {
     const sampleItems = [
       {
         item_description: "Consultation Fee",
@@ -673,7 +653,6 @@ function BillingPage() {
         )}
       </Card>
 
-      {/* Create Invoice Dialog */}
       <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
         <DialogContent className="sm:max-w-[600px]">
           <DialogHeader>
@@ -681,7 +660,7 @@ function BillingPage() {
           </DialogHeader>
           
           <Form {...addForm}>
-            <form onSubmit={addForm.handleSubmit(onAddSubmit)} className="space-y-4">
+            <form onSubmit={addForm.handleSubmit(onSubmit)} className="space-y-4">
               <FormField
                 control={addForm.control}
                 name="patient_id"
@@ -834,7 +813,6 @@ function BillingPage() {
         </DialogContent>
       </Dialog>
       
-      {/* View Invoice Dialog */}
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
         <DialogContent className="sm:max-w-[700px]">
           <DialogHeader>
@@ -965,7 +943,6 @@ function BillingPage() {
         </DialogContent>
       </Dialog>
       
-      {/* Edit Invoice Dialog */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent className="sm:max-w-[600px]">
           <DialogHeader>
@@ -1051,7 +1028,7 @@ function BillingPage() {
                       <FormLabel>Payment Method</FormLabel>
                       <Select 
                         onValueChange={field.onChange}
-                        defaultValue={field.value || ""}
+                        defaultValue={field.value || "none"}
                       >
                         <FormControl>
                           <SelectTrigger>
@@ -1059,11 +1036,14 @@ function BillingPage() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="">None</SelectItem>
+                          <SelectItem value="none">Not Specified</SelectItem>
                           <SelectItem value="cash">Cash</SelectItem>
-                          <SelectItem value="card">Credit Card</SelectItem>
-                          <SelectItem value="upi">UPI</SelectItem>
+                          <SelectItem value="credit_card">Credit Card</SelectItem>
+                          <SelectItem value="debit_card">Debit Card</SelectItem>
                           <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                          <SelectItem value="check">Check</SelectItem>
+                          <SelectItem value="insurance">Insurance</SelectItem>
+                          <SelectItem value="other">Other</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -1146,7 +1126,6 @@ function BillingPage() {
         </DialogContent>
       </Dialog>
       
-      {/* Delete Confirmation Dialog */}
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
