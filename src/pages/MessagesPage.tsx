@@ -293,252 +293,254 @@ export default function MessagesPage() {
           </CardHeader>
           
           <CardContent className="p-0">
-            <TabsContent value="inbox" className="m-0">
-              <div className="grid grid-cols-1 md:grid-cols-3 h-[calc(100vh-250px)]">
-                <div className="border-r overflow-auto">
-                  {isLoading ? (
-                    <div className="p-4">Loading messages...</div>
-                  ) : messages && messages.length > 0 ? (
-                    <div>
-                      {messages.map((message) => (
-                        <div
-                          key={message.id}
-                          onClick={() => handleSelectMessage(message)}
-                          className={`border-b p-3 cursor-pointer hover:bg-muted flex flex-col ${selectedMessage?.id === message.id ? 'bg-muted' : ''} ${!message.is_read ? 'bg-blue-50 dark:bg-blue-900/10' : ''}`}
-                        >
-                          <div className="flex justify-between items-start">
-                            <span className="font-medium text-sm truncate">{message.sender_name}</span>
-                            <span className="text-xs text-muted-foreground">
-                              {message.created_at ? format(new Date(message.created_at), 'MM/dd/yy') : ''}
-                            </span>
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+              <TabsContent value="inbox" className="m-0">
+                <div className="grid grid-cols-1 md:grid-cols-3 h-[calc(100vh-250px)]">
+                  <div className="border-r overflow-auto">
+                    {isLoading ? (
+                      <div className="p-4">Loading messages...</div>
+                    ) : messages && messages.length > 0 ? (
+                      <div>
+                        {messages.map((message) => (
+                          <div
+                            key={message.id}
+                            onClick={() => handleSelectMessage(message)}
+                            className={`border-b p-3 cursor-pointer hover:bg-muted flex flex-col ${selectedMessage?.id === message.id ? 'bg-muted' : ''} ${!message.is_read ? 'bg-blue-50 dark:bg-blue-900/10' : ''}`}
+                          >
+                            <div className="flex justify-between items-start">
+                              <span className="font-medium text-sm truncate">{message.sender_name}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {message.created_at ? format(new Date(message.created_at), 'MM/dd/yy') : ''}
+                              </span>
+                            </div>
+                            <div className="text-sm font-medium truncate">{message.subject}</div>
+                            <div className="text-xs text-muted-foreground truncate">{message.content}</div>
+                            <div className="flex items-center mt-1">
+                              {!message.is_read && (
+                                <Badge variant="secondary" className="text-xs bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300">New</Badge>
+                              )}
+                            </div>
                           </div>
-                          <div className="text-sm font-medium truncate">{message.subject}</div>
-                          <div className="text-xs text-muted-foreground truncate">{message.content}</div>
-                          <div className="flex items-center mt-1">
-                            {!message.is_read && (
-                              <Badge variant="secondary" className="text-xs bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300">New</Badge>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-center p-8 text-muted-foreground">
-                      No messages in your inbox
-                    </div>
-                  )}
-                </div>
-                
-                <div className="md:col-span-2 p-4 overflow-auto">
-                  {selectedMessage ? (
-                    <div className="space-y-4">
-                      <div className="flex justify-between items-start">
-                        <h3 className="text-xl font-semibold">{selectedMessage.subject}</h3>
-                        <Badge variant="outline" className={selectedMessage.is_read ? "bg-gray-100" : "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300"}>
-                          {selectedMessage.is_read ? "Read" : "New"}
-                        </Badge>
-                      </div>
-                      
-                      <div className="flex items-center">
-                        <Avatar className="h-9 w-9 mr-2">
-                          <AvatarFallback>{selectedMessage.sender_name?.substring(0, 2).toUpperCase() || "UN"}</AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <div className="font-medium">From: {selectedMessage.sender_name}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {selectedMessage.created_at ? format(new Date(selectedMessage.created_at), 'MMM d, yyyy h:mm a') : ''}
-                          </div>
-                        </div>
-                      </div>
-                      
-                      <div className="border-t pt-4">
-                        <div className="prose dark:prose-invert max-w-none">
-                          <p>{selectedMessage.content}</p>
-                        </div>
-                      </div>
-                      
-                      <div className="flex justify-end pt-4 space-x-2">
-                        <Button variant="outline" onClick={() => {
-                          setActiveTab("compose");
-                          // Find the sender in staff list
-                          const sender = staff?.find(s => s.id === selectedMessage.sender_id);
-                          if (sender) setSelectedStaff(sender);
-                          form.setValue("subject", `Re: ${selectedMessage.subject || ""}`);
-                        }}>
-                          Reply
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
-                      <UserRound className="h-12 w-12 mb-2 opacity-20" />
-                      <p>Select a message to read</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </TabsContent>
-            
-            <TabsContent value="sent" className="m-0">
-              <div className="grid grid-cols-1 md:grid-cols-3 h-[calc(100vh-250px)]">
-                <div className="border-r overflow-auto">
-                  {isLoading ? (
-                    <div className="p-4">Loading messages...</div>
-                  ) : messages && messages.length > 0 ? (
-                    <div>
-                      {messages.map((message) => (
-                        <div
-                          key={message.id}
-                          onClick={() => handleSelectMessage(message)}
-                          className={`border-b p-3 cursor-pointer hover:bg-muted ${selectedMessage?.id === message.id ? 'bg-muted' : ''}`}
-                        >
-                          <div className="flex justify-between items-start">
-                            <span className="font-medium text-sm">To: {message.recipient_name}</span>
-                            <span className="text-xs text-muted-foreground">
-                              {message.created_at ? format(new Date(message.created_at), 'MM/dd/yy') : ''}
-                            </span>
-                          </div>
-                          <div className="text-sm font-medium truncate">{message.subject}</div>
-                          <div className="text-xs text-muted-foreground truncate">{message.content}</div>
-                          <div className="flex items-center mt-1">
-                            {message.is_read ? (
-                              <div className="flex items-center text-xs text-green-600">
-                                <CheckCheck className="h-3 w-3 mr-1" />
-                                Read
-                              </div>
-                            ) : (
-                              <div className="text-xs text-muted-foreground">Delivered</div>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-center p-8 text-muted-foreground">
-                      No sent messages
-                    </div>
-                  )}
-                </div>
-                
-                <div className="md:col-span-2 p-4 overflow-auto">
-                  {selectedMessage ? (
-                    <div className="space-y-4">
-                      <h3 className="text-xl font-semibold">{selectedMessage.subject}</h3>
-                      
-                      <div className="flex items-center">
-                        <Avatar className="h-9 w-9 mr-2">
-                          <AvatarFallback>{selectedMessage.recipient_name?.substring(0, 2).toUpperCase() || "UN"}</AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <div className="font-medium">To: {selectedMessage.recipient_name}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {selectedMessage.created_at ? format(new Date(selectedMessage.created_at), 'MMM d, yyyy h:mm a') : ''}
-                          </div>
-                        </div>
-                      </div>
-                      
-                      <div className="border-t pt-4">
-                        <div className="prose dark:prose-invert max-w-none">
-                          <p>{selectedMessage.content}</p>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
-                      <UserRound className="h-12 w-12 mb-2 opacity-20" />
-                      <p>Select a message to view</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </TabsContent>
-            
-            <TabsContent value="compose" className="m-0 p-4">
-              <Form {...form}>
-                <form onSubmit={form.handleSubmit(handleSendMessage)} className="space-y-4">
-                  <div className="flex items-center space-x-2">
-                    <div className="font-medium">To:</div>
-                    {selectedStaff ? (
-                      <div className="flex items-center space-x-1 bg-muted rounded-md px-2 py-1">
-                        <Avatar className="h-6 w-6">
-                          <AvatarFallback>{selectedStaff.name.substring(0, 2).toUpperCase()}</AvatarFallback>
-                        </Avatar>
-                        <span>{selectedStaff.name}</span>
-                        <Button 
-                          type="button" 
-                          variant="ghost" 
-                          size="sm" 
-                          className="h-5 w-5 p-0 ml-1" 
-                          onClick={() => setSelectedStaff(null)}
-                        >
-                          &times;
-                        </Button>
+                        ))}
                       </div>
                     ) : (
-                      <FormField
-                        control={form.control}
-                        name="recipient_id"
-                        render={({ field }) => (
-                          <FormItem className="flex-1">
-                            <Select onValueChange={field.onChange} value={field.value}>
-                              <FormControl>
-                                <SelectTrigger className="flex-1">
-                                  <SelectValue placeholder="Select recipient" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {staff?.map((staffMember) => (
-                                  <SelectItem key={staffMember.id} value={staffMember.id}>
-                                    {staffMember.name} ({staffMember.department})
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </FormItem>
-                        )}
-                      />
+                      <div className="flex items-center justify-center p-8 text-muted-foreground">
+                        No messages in your inbox
+                      </div>
                     )}
                   </div>
                   
-                  <FormField
-                    control={form.control}
-                    name="subject"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Subject</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Message subject" {...field} />
-                        </FormControl>
-                      </FormItem>
+                  <div className="md:col-span-2 p-4 overflow-auto">
+                    {selectedMessage ? (
+                      <div className="space-y-4">
+                        <div className="flex justify-between items-start">
+                          <h3 className="text-xl font-semibold">{selectedMessage.subject}</h3>
+                          <Badge variant="outline" className={selectedMessage.is_read ? "bg-gray-100" : "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300"}>
+                            {selectedMessage.is_read ? "Read" : "New"}
+                          </Badge>
+                        </div>
+                        
+                        <div className="flex items-center">
+                          <Avatar className="h-9 w-9 mr-2">
+                            <AvatarFallback>{selectedMessage.sender_name?.substring(0, 2).toUpperCase() || "UN"}</AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <div className="font-medium">From: {selectedMessage.sender_name}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {selectedMessage.created_at ? format(new Date(selectedMessage.created_at), 'MMM d, yyyy h:mm a') : ''}
+                            </div>
+                          </div>
+                        </div>
+                        
+                        <div className="border-t pt-4">
+                          <div className="prose dark:prose-invert max-w-none">
+                            <p>{selectedMessage.content}</p>
+                          </div>
+                        </div>
+                        
+                        <div className="flex justify-end pt-4 space-x-2">
+                          <Button variant="outline" onClick={() => {
+                            setActiveTab("compose");
+                            // Find the sender in staff list
+                            const sender = staff?.find(s => s.id === selectedMessage.sender_id);
+                            if (sender) setSelectedStaff(sender);
+                            form.setValue("subject", `Re: ${selectedMessage.subject || ""}`);
+                          }}>
+                            Reply
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+                        <UserRound className="h-12 w-12 mb-2 opacity-20" />
+                        <p>Select a message to read</p>
+                      </div>
                     )}
-                  />
-                  
-                  <FormField
-                    control={form.control}
-                    name="content"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Message</FormLabel>
-                        <FormControl>
-                          <Textarea 
-                            placeholder="Write your message here..." 
-                            className="min-h-[200px]" 
-                            {...field} 
-                          />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
-                  
-                  <div className="flex justify-end">
-                    <Button type="submit" disabled={sendMessage.isPending}>
-                      <Send className="h-4 w-4 mr-2" />
-                      {sendMessage.isPending ? "Sending..." : "Send Message"}
-                    </Button>
                   </div>
-                </form>
-              </Form>
-            </TabsContent>
+                </div>
+              </TabsContent>
+              
+              <TabsContent value="sent" className="m-0">
+                <div className="grid grid-cols-1 md:grid-cols-3 h-[calc(100vh-250px)]">
+                  <div className="border-r overflow-auto">
+                    {isLoading ? (
+                      <div className="p-4">Loading messages...</div>
+                    ) : messages && messages.length > 0 ? (
+                      <div>
+                        {messages.map((message) => (
+                          <div
+                            key={message.id}
+                            onClick={() => handleSelectMessage(message)}
+                            className={`border-b p-3 cursor-pointer hover:bg-muted ${selectedMessage?.id === message.id ? 'bg-muted' : ''}`}
+                          >
+                            <div className="flex justify-between items-start">
+                              <span className="font-medium text-sm">To: {message.recipient_name}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {message.created_at ? format(new Date(message.created_at), 'MM/dd/yy') : ''}
+                              </span>
+                            </div>
+                            <div className="text-sm font-medium truncate">{message.subject}</div>
+                            <div className="text-xs text-muted-foreground truncate">{message.content}</div>
+                            <div className="flex items-center mt-1">
+                              {message.is_read ? (
+                                <div className="flex items-center text-xs text-green-600">
+                                  <CheckCheck className="h-3 w-3 mr-1" />
+                                  Read
+                                </div>
+                              ) : (
+                                <div className="text-xs text-muted-foreground">Delivered</div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-center p-8 text-muted-foreground">
+                        No sent messages
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="md:col-span-2 p-4 overflow-auto">
+                    {selectedMessage ? (
+                      <div className="space-y-4">
+                        <h3 className="text-xl font-semibold">{selectedMessage.subject}</h3>
+                        
+                        <div className="flex items-center">
+                          <Avatar className="h-9 w-9 mr-2">
+                            <AvatarFallback>{selectedMessage.recipient_name?.substring(0, 2).toUpperCase() || "UN"}</AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <div className="font-medium">To: {selectedMessage.recipient_name}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {selectedMessage.created_at ? format(new Date(selectedMessage.created_at), 'MMM d, yyyy h:mm a') : ''}
+                            </div>
+                          </div>
+                        </div>
+                        
+                        <div className="border-t pt-4">
+                          <div className="prose dark:prose-invert max-w-none">
+                            <p>{selectedMessage.content}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+                        <UserRound className="h-12 w-12 mb-2 opacity-20" />
+                        <p>Select a message to view</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </TabsContent>
+              
+              <TabsContent value="compose" className="m-0 p-4">
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit(handleSendMessage)} className="space-y-4">
+                    <div className="flex items-center space-x-2">
+                      <div className="font-medium">To:</div>
+                      {selectedStaff ? (
+                        <div className="flex items-center space-x-1 bg-muted rounded-md px-2 py-1">
+                          <Avatar className="h-6 w-6">
+                            <AvatarFallback>{selectedStaff.name.substring(0, 2).toUpperCase()}</AvatarFallback>
+                          </Avatar>
+                          <span>{selectedStaff.name}</span>
+                          <Button 
+                            type="button" 
+                            variant="ghost" 
+                            size="sm" 
+                            className="h-5 w-5 p-0 ml-1" 
+                            onClick={() => setSelectedStaff(null)}
+                          >
+                            &times;
+                          </Button>
+                        </div>
+                      ) : (
+                        <FormField
+                          control={form.control}
+                          name="recipient_id"
+                          render={({ field }) => (
+                            <FormItem className="flex-1">
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger className="flex-1">
+                                    <SelectValue placeholder="Select recipient" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {staff?.map((staffMember) => (
+                                    <SelectItem key={staffMember.id} value={staffMember.id}>
+                                      {staffMember.name} ({staffMember.department})
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </FormItem>
+                          )}
+                        />
+                      )}
+                    </div>
+                    
+                    <FormField
+                      control={form.control}
+                      name="subject"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Subject</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Message subject" {...field} />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="content"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Message</FormLabel>
+                          <FormControl>
+                            <Textarea 
+                              placeholder="Write your message here..." 
+                              className="min-h-[200px]" 
+                              {...field} 
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <div className="flex justify-end">
+                      <Button type="submit" disabled={sendMessage.isPending}>
+                        <Send className="h-4 w-4 mr-2" />
+                        {sendMessage.isPending ? "Sending..." : "Send Message"}
+                      </Button>
+                    </div>
+                  </form>
+                </Form>
+              </TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
       </div>
