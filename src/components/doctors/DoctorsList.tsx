@@ -85,11 +85,11 @@ export function DoctorsList({ filter }: DoctorsListProps) {
         );
       }
       
-      if (departmentFilter) {
+      if (departmentFilter && departmentFilter !== "all-departments") {
         filtered = filtered.filter(doc => doc.department === departmentFilter);
       }
       
-      if (specializationFilter) {
+      if (specializationFilter && specializationFilter !== "all-specializations") {
         filtered = filtered.filter(doc => doc.specialization === specializationFilter);
       }
       
