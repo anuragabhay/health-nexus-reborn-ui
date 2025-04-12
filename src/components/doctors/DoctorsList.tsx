@@ -181,7 +181,7 @@ export function DoctorsList({ filter }: DoctorsListProps) {
                 <SelectValue placeholder="Filter by Department" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Departments</SelectItem>
+                <SelectItem value="all-departments">All Departments</SelectItem>
                 {departments.map(dept => (
                   <SelectItem key={dept} value={dept}>{dept}</SelectItem>
                 ))}
@@ -193,7 +193,7 @@ export function DoctorsList({ filter }: DoctorsListProps) {
                 <SelectValue placeholder="Filter by Specialization" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Specializations</SelectItem>
+                <SelectItem value="all-specializations">All Specializations</SelectItem>
                 {specializations.map(spec => (
                   <SelectItem key={spec} value={spec}>{spec}</SelectItem>
                 ))}
