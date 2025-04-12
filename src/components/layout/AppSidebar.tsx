@@ -1,3 +1,4 @@
+
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -93,60 +94,68 @@ export function AppSidebar() {
     },
     {
       title: "Reports",
-      icon: FileText,
+      icon: PieChart,
       path: "/reports",
     },
   ];
-
+  
   const utilityMenuItems = [
-    {
-      title: "Settings",
-      icon: Settings,
-      path: "/settings",
-    },
     {
       title: "Messages",
       icon: Mail,
       path: "/messages",
     },
     {
-      title: "Help & Support",
+      title: "Settings",
+      icon: Settings,
+      path: "/settings",
+    },
+    {
+      title: "Support",
       icon: LifeBuoy,
       path: "/support",
     },
   ];
-  
-  const userInitials = user?.name
-    .split(' ')
-    .map(name => name[0])
-    .join('') || 'UN';
 
   return (
-    <Sidebar className="border-r">
-      <SidebarHeader className="px-4 py-3 border-b">
-        <div className="flex items-center space-x-2">
-          <div className="rounded-md bg-hms-blue p-1">
-            <Heart className="h-6 w-6 text-white" />
+    <Sidebar className="h-screen border-r">
+      <SidebarHeader>
+        <Link to="/dashboard" className="flex items-center gap-2">
+          <div className="flex items-center justify-center rounded-md border border-primary/20 bg-primary/10 p-1">
+            <Heart className="h-6 w-6 text-primary" />
           </div>
-          <span className="font-bold text-lg">Health Nexus</span>
-        </div>
+          <span className="text-xl font-semibold">Health Nexus</span>
+        </Link>
       </SidebarHeader>
-      <SidebarContent className="py-2 h-full flex flex-col">
+      
+      <SidebarContent className="flex flex-col h-full">
         <SidebarGroup>
-          <SidebarGroupLabel className="ml-4 mb-2">Main</SidebarGroupLabel>
+          <SidebarGroupLabel>Main</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {mainMenuItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton 
-                    asChild
-                    className={cn(
-                      "flex items-center",
-                      location.pathname === item.path && "bg-sidebar-accent text-sidebar-accent-foreground"
-                    )}
-                  >
-                    <Link to={item.path} className="w-full">
-                      <item.icon className="h-4 w-4 mr-2" />
+                <SidebarMenuItem key={item.path} active={location.pathname === item.path}>
+                  <SidebarMenuButton asChild>
+                    <Link to={item.path} className="flex gap-3 items-center">
+                      <item.icon className="h-4 w-4" />
+                      <span>{item.title}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        
+        <SidebarGroup className="mt-4">
+          <SidebarGroupLabel>Utilities</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {utilityMenuItems.map((item) => (
+                <SidebarMenuItem key={item.path} active={location.pathname === item.path}>
+                  <SidebarMenuButton asChild>
+                    <Link to={item.path} className="flex gap-3 items-center">
+                      <item.icon className="h-4 w-4" />
                       <span>{item.title}</span>
                     </Link>
                   </SidebarMenuButton>
@@ -157,55 +166,32 @@ export function AppSidebar() {
         </SidebarGroup>
         
         <div className="mt-auto">
-          <SidebarGroup>
-            <SidebarGroupLabel className="ml-4 mb-2">Utilities</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {utilityMenuItems.map((item) => (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton 
-                      asChild
-                      className={cn(
-                        "flex items-center",
-                        location.pathname === item.path && "bg-sidebar-accent text-sidebar-accent-foreground"
-                      )}
-                    >
-                      <Link to={item.path} className="w-full">
-                        <item.icon className="h-4 w-4 mr-2" />
-                        <span>{item.title}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-                <SidebarMenuItem>
-                  <SidebarMenuButton 
-                    asChild
-                    className="flex items-center text-red-500 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300"
-                    onClick={logout}
-                  >
-                    <Button variant="ghost" className="w-full justify-start">
-                      <LogOut className="h-4 w-4 mr-2" />
-                      <span>Logout</span>
-                    </Button>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
+          {user && (
+            <div className="px-2 py-4 border-t">
+              <div className="flex items-center space-x-3">
+                <Avatar className="h-8 w-8">
+                  <AvatarFallback>{user.name ? user.name.substring(0, 2).toUpperCase() : "UN"}</AvatarFallback>
+                </Avatar>
+                <div className="space-y-0.5">
+                  <div className="text-sm font-medium">{user.name || "User"}</div>
+                  <div className="text-xs text-muted-foreground capitalize">{user.role || "Staff"}</div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </SidebarContent>
       
-      <SidebarFooter className="border-t p-4">
-        <div className="flex items-center space-x-2">
-          <Avatar>
-            <AvatarImage src="" alt={user?.name || 'User'} />
-            <AvatarFallback>{userInitials}</AvatarFallback>
-          </Avatar>
-          <div className="flex flex-col">
-            <span className="text-sm font-medium">{user?.name}</span>
-            <span className="text-xs text-muted-foreground capitalize">{user?.role || 'User'}</span>
-          </div>
-        </div>
+      <SidebarFooter className="border-t px-3 py-2">
+        <Button 
+          variant="outline" 
+          className="w-full justify-start text-destructive hover:text-destructive"
+          onClick={logout}
+        >
+          <LogOut className="h-4 w-4 mr-2" />
+          Logout
+        </Button>
+        <SidebarTrigger className="absolute bottom-4 -right-3 bg-background rounded-full border shadow-sm p-1" />
       </SidebarFooter>
     </Sidebar>
   );

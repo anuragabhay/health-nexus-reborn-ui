@@ -248,6 +248,9 @@ function PatientsPage() {
                 <DropdownMenuItem onClick={() => setSelectedType("IPD")}>
                   IPD Patients
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setSelectedType("Emergency")}>
+                  Emergency Patients
+                </DropdownMenuItem>
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -278,6 +281,7 @@ function PatientsPage() {
           <TabsTrigger value="all">All</TabsTrigger>
           <TabsTrigger value="opd">OPD</TabsTrigger>
           <TabsTrigger value="ipd">IPD</TabsTrigger>
+          <TabsTrigger value="emergency">Emergency</TabsTrigger>
         </TabsList>
         
         <TabsContent value="all" className="mt-4">
@@ -302,6 +306,18 @@ function PatientsPage() {
           <Card>
             {renderPatientsTable(
               patients?.filter(p => p.patient_type === 'IPD'), 
+              isLoading, 
+              searchTerm,
+              handleEdit,
+              handleDelete
+            )}
+          </Card>
+        </TabsContent>
+        
+        <TabsContent value="emergency" className="mt-4">
+          <Card>
+            {renderPatientsTable(
+              patients?.filter(p => p.patient_type === 'Emergency'), 
               isLoading, 
               searchTerm,
               handleEdit,
@@ -439,6 +455,7 @@ function PatientsPage() {
                       <SelectContent>
                         <SelectItem value="OPD">OPD</SelectItem>
                         <SelectItem value="IPD">IPD</SelectItem>
+                        <SelectItem value="Emergency">Emergency</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -601,6 +618,7 @@ function PatientsPage() {
                       <SelectContent>
                         <SelectItem value="OPD">OPD</SelectItem>
                         <SelectItem value="IPD">IPD</SelectItem>
+                        <SelectItem value="Emergency">Emergency</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
