@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -89,11 +90,11 @@ export function InventoryList({ filter }: InventoryListProps) {
         );
       }
       
-      if (categoryFilter) {
+      if (categoryFilter && categoryFilter !== "all-categories") {
         filtered = filtered.filter(item => item.category === categoryFilter);
       }
       
-      if (statusFilter) {
+      if (statusFilter && statusFilter !== "all-statuses") {
         filtered = filtered.filter(item => item.status === statusFilter);
       }
       
@@ -205,7 +206,7 @@ export function InventoryList({ filter }: InventoryListProps) {
                 <SelectValue placeholder="Filter by Category" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Categories</SelectItem>
+                <SelectItem value="all-categories">All Categories</SelectItem>
                 {categories.map(category => (
                   <SelectItem key={category} value={category}>{category}</SelectItem>
                 ))}
@@ -217,7 +218,7 @@ export function InventoryList({ filter }: InventoryListProps) {
                 <SelectValue placeholder="Filter by Status" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Statuses</SelectItem>
+                <SelectItem value="all-statuses">All Statuses</SelectItem>
                 <SelectItem value="in-stock">In Stock</SelectItem>
                 <SelectItem value="low-stock">Low Stock</SelectItem>
                 <SelectItem value="out-of-stock">Out of Stock</SelectItem>
