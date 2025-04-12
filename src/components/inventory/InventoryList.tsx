@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -176,11 +175,16 @@ export function InventoryList({ filter }: InventoryListProps) {
     return "In Stock";
   };
 
-  const getStockBadgeVariant = (status: string) => {
+  const getStatusBadgeVariant = (status: string): "default" | "destructive" | "outline" | "secondary" => {
     switch (status) {
-      case "Out of Stock": return "destructive";
-      case "Low Stock": return "warning";
-      default: return "secondary";
+      case "in-stock":
+        return "secondary";
+      case "low-stock":
+        return "outline";
+      case "out-of-stock":
+        return "destructive";
+      default:
+        return "secondary";
     }
   };
 
@@ -253,7 +257,7 @@ export function InventoryList({ filter }: InventoryListProps) {
                 <TableBody>
                   {filteredItems.map((item) => {
                     const stockStatus = getStockStatus(item.quantity, item.reorder_level);
-                    const badgeVariant = getStockBadgeVariant(stockStatus);
+                    const badgeVariant = getStatusBadgeVariant(item.status);
                     
                     return (
                       <TableRow key={item.id}>

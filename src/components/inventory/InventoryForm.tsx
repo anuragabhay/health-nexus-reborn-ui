@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -138,7 +137,19 @@ export function InventoryForm({ item, onCancel, onSuccess }: InventoryFormProps)
         // Update existing item
         const { error } = await supabase
           .from('inventory_items')
-          .update(data)
+          .update({
+            item_name: data.item_name,
+            category: data.category,
+            quantity: data.quantity,
+            unit: data.unit,
+            unit_cost: data.unit_cost,
+            reorder_level: data.reorder_level,
+            supplier: data.supplier,
+            location: data.location,
+            expiry_date: data.expiry_date ? data.expiry_date.toISOString() : null,
+            status: data.status,
+            notes: data.notes
+          })
           .eq('id', item.id);
 
         if (error) throw error;
@@ -150,7 +161,19 @@ export function InventoryForm({ item, onCancel, onSuccess }: InventoryFormProps)
         // Add new item
         const { error } = await supabase
           .from('inventory_items')
-          .insert([data]);
+          .insert([{
+            item_name: data.item_name,
+            category: data.category,
+            quantity: data.quantity,
+            unit: data.unit,
+            unit_cost: data.unit_cost,
+            reorder_level: data.reorder_level,
+            supplier: data.supplier,
+            location: data.location,
+            expiry_date: data.expiry_date ? data.expiry_date.toISOString() : null,
+            status: data.status,
+            notes: data.notes
+          }]);
 
         if (error) throw error;
         toast({

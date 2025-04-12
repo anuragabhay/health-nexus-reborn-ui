@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -35,7 +34,6 @@ export function PrescriptionDetails({ prescriptionId, onBack, onUpdate }: Prescr
   const fetchPrescriptionDetails = async () => {
     setIsLoading(true);
     try {
-      // Fetch prescription with joined patient and doctor data
       const { data: prescriptionData, error: prescriptionError } = await supabase
         .from('prescriptions')
         .select(`
@@ -48,7 +46,6 @@ export function PrescriptionDetails({ prescriptionId, onBack, onUpdate }: Prescr
       
       if (prescriptionError) throw prescriptionError;
 
-      // Process the data to include patient and doctor names
       const processedPrescription = {
         ...prescriptionData,
         patient_name: prescriptionData.patients ? 
@@ -61,7 +58,6 @@ export function PrescriptionDetails({ prescriptionId, onBack, onUpdate }: Prescr
 
       setPrescription(processedPrescription);
 
-      // Fetch prescription items
       const { data: itemsData, error: itemsError } = await supabase
         .from('prescription_items')
         .select('*')
@@ -86,10 +82,10 @@ export function PrescriptionDetails({ prescriptionId, onBack, onUpdate }: Prescr
     window.print();
   };
 
-  const getStatusBadgeVariant = (status: string) => {
+  const getBadgeVariant = (status: string): "default" | "secondary" | "destructive" | "outline" => {
     switch (status) {
       case "active": return "secondary";
-      case "completed": return "success";
+      case "completed": return "default";
       case "cancelled": return "destructive";
       default: return "outline";
     }
@@ -135,7 +131,7 @@ export function PrescriptionDetails({ prescriptionId, onBack, onUpdate }: Prescr
       <Card id="prescription-details">
         <CardHeader className="flex flex-row items-center justify-between pb-2">
           <CardTitle className="text-2xl">Prescription</CardTitle>
-          <Badge variant={getStatusBadgeVariant(prescription.status || "active")}>
+          <Badge variant={getBadgeVariant(prescription.status || "active")}>
             {prescription.status || "active"}
           </Badge>
         </CardHeader>

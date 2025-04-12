@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -57,7 +56,6 @@ interface Medication {
   dosage: string | null;
 }
 
-// Schema for prescription form
 const prescriptionFormSchema = z.object({
   patient_id: z.string().min(1, "Patient is required"),
   doctor_id: z.string().min(1, "Doctor is required"),
@@ -69,7 +67,6 @@ const prescriptionFormSchema = z.object({
   status: z.string().default("active"),
 });
 
-// Schema for medication item in prescription
 const medicationItemSchema = z.object({
   medication_id: z.string().optional(),
   medication_name: z.string().min(1, "Medication name is required"),
@@ -86,7 +83,7 @@ type MedicationItemValues = z.infer<typeof medicationItemSchema>;
 interface PrescriptionFormProps {
   onCancel: () => void;
   onSuccess: () => void;
-  prescription?: any; // Optional existing prescription to edit
+  prescription?: any;
 }
 
 export function PrescriptionForm({ onCancel, onSuccess, prescription }: PrescriptionFormProps) {
@@ -109,7 +106,6 @@ export function PrescriptionForm({ onCancel, onSuccess, prescription }: Prescrip
   
   const { toast } = useToast();
 
-  // Initialize form with default values
   const form = useForm<PrescriptionFormValues>({
     resolver: zodResolver(prescriptionFormSchema),
     defaultValues: {
@@ -126,7 +122,6 @@ export function PrescriptionForm({ onCancel, onSuccess, prescription }: Prescrip
     const fetchFormData = async () => {
       setIsLoadingData(true);
       try {
-        // Fetch patients
         const { data: patientsData, error: patientsError } = await supabase
           .from('patients')
           .select('id, first_name, last_name')
@@ -135,7 +130,6 @@ export function PrescriptionForm({ onCancel, onSuccess, prescription }: Prescrip
         if (patientsError) throw patientsError;
         setPatients(patientsData || []);
         
-        // Fetch doctors
         const { data: doctorsData, error: doctorsError } = await supabase
           .from('doctors')
           .select('id, name, specialization')
@@ -144,7 +138,6 @@ export function PrescriptionForm({ onCancel, onSuccess, prescription }: Prescrip
         if (doctorsError) throw doctorsError;
         setDoctors(doctorsData || []);
         
-        // Fetch medications
         const { data: medicationsData, error: medicationsError } = await supabase
           .from('medications')
           .select('id, name, dosage')
@@ -153,7 +146,6 @@ export function PrescriptionForm({ onCancel, onSuccess, prescription }: Prescrip
         if (medicationsError) throw medicationsError;
         setMedications(medicationsData || []);
         
-        // If editing, fetch prescription items
         if (prescription?.id) {
           const { data: itemsData, error: itemsError } = await supabase
             .from('prescription_items')
@@ -181,20 +173,17 @@ export function PrescriptionForm({ onCancel, onSuccess, prescription }: Prescrip
   const handleAddMedicationItem = () => {
     const medicationItemForm = zodResolver(medicationItemSchema);
     try {
-      // If medication_id is selected, populate name from selected medication
       if (currentMedicationItem.medication_id) {
         const selectedMedication = medications.find(med => med.id === currentMedicationItem.medication_id);
         if (selectedMedication) {
           currentMedicationItem.medication_name = selectedMedication.name;
           
-          // If the medication has a standard dosage, use it as default
           if (selectedMedication.dosage && !currentMedicationItem.dosage) {
             currentMedicationItem.dosage = selectedMedication.dosage;
           }
         }
       }
       
-      // Validate the item
       const result = medicationItemSchema.safeParse(currentMedicationItem);
       if (!result.success) {
         const errors = result.error.format();
@@ -221,10 +210,8 @@ export function PrescriptionForm({ onCancel, onSuccess, prescription }: Prescrip
         return;
       }
       
-      // Add to medication items list
       setMedicationItems([...medicationItems, currentMedicationItem]);
       
-      // Reset current item
       setCurrentMedicationItem({
         medication_id: undefined,
         medication_name: "",
@@ -265,19 +252,26 @@ export function PrescriptionForm({ onCancel, onSuccess, prescription }: Prescrip
     setIsSubmitting(true);
     
     try {
+      const formattedData = {
+        patient_id: data.patient_id,
+        doctor_id: data.doctor_id,
+        prescription_date: data.prescription_date.toISOString(),
+        diagnosis: data.diagnosis,
+        notes: data.notes,
+        status: data.status
+      };
+      
       let prescriptionId: string;
       
       if (prescription?.id) {
-        // Update existing prescription
         const { error } = await supabase
           .from('prescriptions')
-          .update(data)
+          .update(formattedData)
           .eq('id', prescription.id);
         
         if (error) throw error;
         prescriptionId = prescription.id;
         
-        // Delete existing items to replace with new ones
         const { error: deleteError } = await supabase
           .from('prescription_items')
           .delete()
@@ -285,10 +279,9 @@ export function PrescriptionForm({ onCancel, onSuccess, prescription }: Prescrip
         
         if (deleteError) throw deleteError;
       } else {
-        // Create new prescription
         const { data: newPrescription, error } = await supabase
           .from('prescriptions')
-          .insert([data])
+          .insert([formattedData])
           .select();
         
         if (error) throw error;
@@ -299,10 +292,15 @@ export function PrescriptionForm({ onCancel, onSuccess, prescription }: Prescrip
         prescriptionId = newPrescription[0].id;
       }
       
-      // Add all medication items
       const prescriptionItems = medicationItems.map(item => ({
-        ...item,
-        prescription_id: prescriptionId
+        prescription_id: prescriptionId,
+        medication_id: item.medication_id,
+        medication_name: item.medication_name,
+        dosage: item.dosage,
+        frequency: item.frequency,
+        duration: item.duration || null,
+        quantity: item.quantity,
+        instructions: item.instructions || null
       }));
       
       const { error: itemsError } = await supabase

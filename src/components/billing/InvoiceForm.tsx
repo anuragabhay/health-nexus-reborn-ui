@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -140,7 +139,12 @@ export function InvoiceForm({ onCancel, onSuccess, invoice }: InvoiceFormProps) 
       const totalAmount = billingItems.reduce((sum, item) => sum + item.total_price, 0);
       const invoiceData = {
         ...data,
-        total_amount: totalAmount
+        issue_date: data.issue_date.toISOString(),
+        due_date: data.due_date ? data.due_date.toISOString() : null,
+        payment_date: data.payment_date ? data.payment_date.toISOString() : null,
+        total_amount: totalAmount,
+        patient_id: data.patient_id,
+        invoice_number: data.invoice_number
       };
       
       let invoiceId: string;

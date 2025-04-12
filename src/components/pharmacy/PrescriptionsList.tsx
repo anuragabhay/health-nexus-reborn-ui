@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/components/ui/use-toast";
@@ -71,7 +70,6 @@ export function PrescriptionsList() {
   const fetchPrescriptions = async () => {
     setIsLoading(true);
     try {
-      // Join with patients and doctors tables to get names
       const { data, error } = await supabase
         .from('prescriptions')
         .select(`
@@ -83,7 +81,6 @@ export function PrescriptionsList() {
 
       if (error) throw error;
 
-      // Process data to include patient and doctor names
       const processedData = data.map(prescription => ({
         ...prescription,
         patient_name: prescription.patients ? 
@@ -109,12 +106,10 @@ export function PrescriptionsList() {
   const filterPrescriptions = () => {
     let filtered = [...prescriptions];
     
-    // Filter by status if selected
     if (statusFilter) {
       filtered = filtered.filter(p => p.status === statusFilter);
     }
     
-    // Filter by search term (patient name, doctor name, or diagnosis)
     if (searchTerm) {
       const search = searchTerm.toLowerCase();
       filtered = filtered.filter(p => 
@@ -188,7 +183,7 @@ export function PrescriptionsList() {
         </div>
         
         <div className="flex gap-2">
-          <Select value={statusFilter} onValueChange={setStatusFilter} className="w-40">
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger>
               <SelectValue placeholder="All Statuses" />
             </SelectTrigger>
@@ -277,7 +272,6 @@ export function PrescriptionsList() {
         </CardContent>
       </Card>
 
-      {/* Delete Confirmation Dialog */}
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

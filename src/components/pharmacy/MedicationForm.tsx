@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -62,7 +61,12 @@ export function MedicationForm({ medication, onCancel, onSuccess }: MedicationFo
         // Update existing medication
         const { error } = await supabase
           .from('medications')
-          .update(data)
+          .update({
+            name: data.name,
+            description: data.description,
+            dosage: data.dosage,
+            price: data.price
+          })
           .eq('id', medication.id);
 
         if (error) throw error;
@@ -74,7 +78,12 @@ export function MedicationForm({ medication, onCancel, onSuccess }: MedicationFo
         // Insert new medication
         const { error } = await supabase
           .from('medications')
-          .insert([data]);
+          .insert([{
+            name: data.name,
+            description: data.description,
+            dosage: data.dosage,
+            price: data.price
+          }]);
 
         if (error) throw error;
         toast({
