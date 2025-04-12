@@ -1,22 +1,44 @@
-
 import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useForm } from "react-hook-form";
-import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Send, PlusCircle, UserRound, Users, Filter, CheckCheck } from "lucide-react";
-import { format } from "date-fns";
+import { useForm } from "react-hook-form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { 
+  PlusCircle, 
+  Inbox,
+  Search,
+  MessageCircleQuestion,
+  CheckCheck2,
+  Clock, 
+  AlertCircle,
+  ChevronRight
+} from "lucide-react";
+import { format } from "date-fns";
+import { Badge } from "@/components/ui/badge";
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogHeader, 
+  DialogTitle,
+  DialogDescription,
+  DialogFooter
+} from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type Staff = {
   id: string;
@@ -40,6 +62,16 @@ type Message = {
   recipient_name?: string;
 };
 
+type SupportTicket = {
+  id: string;
+  user_id: string;
+  subject: string;
+  content: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+};
+
 export default function MessagesPage() {
   const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
   const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
@@ -48,10 +80,8 @@ export default function MessagesPage() {
   const [departmentFilter, setDepartmentFilter] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
-  // Use user_id from auth context (would be implemented in a real application)
-  const currentUserId = "current-user"; // Placeholder for the actual user ID
+  const currentUserId = "current-user";
 
-  // Fetch staff for contacts
   const { data: staff } = useQuery({
     queryKey: ["staff"],
     queryFn: async () => {
@@ -69,7 +99,6 @@ export default function MessagesPage() {
     },
   });
 
-  // Fetch departments for filter
   const { data: departments } = useQuery({
     queryKey: ["departments"],
     queryFn: async () => {
@@ -83,13 +112,11 @@ export default function MessagesPage() {
         throw error;
       }
       
-      // Get unique departments
       const uniqueDepartments = [...new Set(data.map(item => item.department))];
       return uniqueDepartments;
     },
   });
 
-  // Fetch messages
   const { data: messages, isLoading } = useQuery({
     queryKey: ["messages", activeTab, currentUserId],
     queryFn: async () => {
@@ -120,7 +147,6 @@ export default function MessagesPage() {
     },
   });
 
-  // Mark message as read
   const markAsRead = useMutation({
     mutationFn: async (messageId: string) => {
       const { error } = await supabase
@@ -138,7 +164,6 @@ export default function MessagesPage() {
     },
   });
 
-  // Send new message
   const sendMessage = useMutation({
     mutationFn: async (data: any) => {
       const { error } = await supabase
@@ -173,14 +198,12 @@ export default function MessagesPage() {
     },
   });
 
-  // When a staff member is selected, update the form recipient field
   useEffect(() => {
     if (selectedStaff) {
       form.setValue("recipient_id", selectedStaff.id);
     }
   }, [selectedStaff, form]);
 
-  // When a message is selected, mark it as read if it wasn't already
   useEffect(() => {
     if (selectedMessage && !selectedMessage.is_read) {
       markAsRead.mutate(selectedMessage.id);
@@ -195,7 +218,6 @@ export default function MessagesPage() {
     sendMessage.mutate(data);
   };
 
-  // Filter staff based on search and department filter
   const filteredStaff = staff?.filter((person) => {
     const nameMatch = person.name.toLowerCase().includes(searchTerm.toLowerCase());
     const departmentMatch = !departmentFilter || person.department === departmentFilter;
@@ -210,7 +232,6 @@ export default function MessagesPage() {
       />
       
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Left sidebar - Contacts */}
         <Card className="md:col-span-1">
           <CardHeader className="pb-2">
             <CardTitle className="text-lg">Contacts</CardTitle>
@@ -228,15 +249,15 @@ export default function MessagesPage() {
                   />
                 </div>
                 <Select
-                  value={departmentFilter || ""}
-                  onValueChange={(value) => setDepartmentFilter(value || null)}
+                  value={departmentFilter || "all"}
+                  onValueChange={(value) => setDepartmentFilter(value === "all" ? null : value)}
                 >
                   <SelectTrigger className="w-[120px]">
                     <Filter className="h-4 w-4 mr-2" />
                     <span>{departmentFilter || "Filter"}</span>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">All Departments</SelectItem>
+                    <SelectItem value="all">All Departments</SelectItem>
                     {departments?.map((dept) => (
                       <SelectItem key={dept} value={dept}>{dept}</SelectItem>
                     ))}
@@ -274,7 +295,6 @@ export default function MessagesPage() {
           </CardContent>
         </Card>
         
-        {/* Main content area - Messages and composing */}
         <Card className="md:col-span-2">
           <CardHeader className="pb-2 border-b">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
@@ -305,7 +325,7 @@ export default function MessagesPage() {
                           <div
                             key={message.id}
                             onClick={() => handleSelectMessage(message)}
-                            className={`border-b p-3 cursor-pointer hover:bg-muted flex flex-col ${selectedMessage?.id === message.id ? 'bg-muted' : ''} ${!message.is_read ? 'bg-blue-50 dark:bg-blue-900/10' : ''}`}
+                            className={`border-b p-3 cursor-pointer hover:bg-muted ${selectedMessage?.id === message.id ? 'bg-muted' : ''} ${!message.is_read ? 'bg-blue-50 dark:bg-blue-900/10' : ''}`}
                           >
                             <div className="flex justify-between items-start">
                               <span className="font-medium text-sm truncate">{message.sender_name}</span>
@@ -361,7 +381,6 @@ export default function MessagesPage() {
                         <div className="flex justify-end pt-4 space-x-2">
                           <Button variant="outline" onClick={() => {
                             setActiveTab("compose");
-                            // Find the sender in staff list
                             const sender = staff?.find(s => s.id === selectedMessage.sender_id);
                             if (sender) setSelectedStaff(sender);
                             form.setValue("subject", `Re: ${selectedMessage.subject || ""}`);
@@ -404,7 +423,7 @@ export default function MessagesPage() {
                             <div className="flex items-center mt-1">
                               {message.is_read ? (
                                 <div className="flex items-center text-xs text-green-600">
-                                  <CheckCheck className="h-3 w-3 mr-1" />
+                                  <CheckCheck2 className="h-3 w-3 mr-1" />
                                   Read
                                 </div>
                               ) : (
@@ -481,7 +500,7 @@ export default function MessagesPage() {
                           name="recipient_id"
                           render={({ field }) => (
                             <FormItem className="flex-1">
-                              <Select onValueChange={field.onChange} value={field.value}>
+                              <Select onValueChange={field.onChange} value={field.value || undefined}>
                                 <FormControl>
                                   <SelectTrigger className="flex-1">
                                     <SelectValue placeholder="Select recipient" />
