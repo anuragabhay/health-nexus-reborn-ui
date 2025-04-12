@@ -275,7 +275,7 @@ export function DoctorsList({ filter }: DoctorsListProps) {
         </>
       ) : (
         <DoctorForm 
-          doctor={currentDoctor} 
+          initialData={currentDoctor} 
           onCancel={() => {
             setIsEditing(false);
             setCurrentDoctor(null);
