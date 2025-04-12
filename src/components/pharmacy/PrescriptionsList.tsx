@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/components/ui/use-toast";
@@ -106,7 +107,7 @@ export function PrescriptionsList() {
   const filterPrescriptions = () => {
     let filtered = [...prescriptions];
     
-    if (statusFilter) {
+    if (statusFilter && statusFilter !== "all-statuses") {
       filtered = filtered.filter(p => p.status === statusFilter);
     }
     
@@ -188,7 +189,7 @@ export function PrescriptionsList() {
               <SelectValue placeholder="All Statuses" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">All Statuses</SelectItem>
+              <SelectItem value="all-statuses">All Statuses</SelectItem>
               <SelectItem value="active">Active</SelectItem>
               <SelectItem value="completed">Completed</SelectItem>
               <SelectItem value="cancelled">Cancelled</SelectItem>
