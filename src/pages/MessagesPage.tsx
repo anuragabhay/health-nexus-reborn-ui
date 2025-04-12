@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -16,10 +17,14 @@ import {
   Inbox,
   Search,
   MessageCircleQuestion,
-  CheckCheck2,
+  CheckCheck, 
   Clock, 
   AlertCircle,
-  ChevronRight
+  ChevronRight,
+  Users,
+  UserRound,
+  Send,
+  Filter
 } from "lucide-react";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
@@ -39,6 +44,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 type Staff = {
   id: string;
@@ -423,7 +429,7 @@ export default function MessagesPage() {
                             <div className="flex items-center mt-1">
                               {message.is_read ? (
                                 <div className="flex items-center text-xs text-green-600">
-                                  <CheckCheck2 className="h-3 w-3 mr-1" />
+                                  <CheckCheck className="h-3 w-3 mr-1" />
                                   Read
                                 </div>
                               ) : (
