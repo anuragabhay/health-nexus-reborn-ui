@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,6 +11,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { CheckCircle, AlertTriangle, RefreshCcw, Loader2 } from "lucide-react";
 import {
@@ -166,7 +169,7 @@ export function PharmacyRequestsList() {
               <TableCell className="font-medium">{request.item_name}</TableCell>
               <TableCell>{request.quantity_requested}</TableCell>
               <TableCell>
-                <Badge variant="outline" className={getStatusColor(request.status)}>
+                <Badge className={getStatusColor(request.status)}>
                   {request.status}
                 </Badge>
               </TableCell>

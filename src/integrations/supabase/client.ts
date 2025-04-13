@@ -268,6 +268,12 @@ export interface CustomDatabase extends Database {
         };
         Returns: boolean;
       };
+      fn_get_comparison_value: {
+        Args: {
+          value: any;
+        };
+        Returns: any;
+      };
     };
   };
 }
