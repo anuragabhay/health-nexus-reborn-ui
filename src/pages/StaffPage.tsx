@@ -1,491 +1,285 @@
-
+import { useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Edit, Trash2, FileEdit, Users, UserPlus, Stethoscope } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useForm } from "react-hook-form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 import { format } from "date-fns";
+import { CalendarIcon, PlusCircle, Search, Filter } from "lucide-react";
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogHeader, 
+  DialogTitle,
+  DialogFooter
+} from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { useForm } from "react-hook-form";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
-type Staff = {
+interface Staff {
   id: string;
   name: string;
   email: string;
   department: string;
   designation: string;
-  phone: string | null;
-  joining_date: string;
-  status: string;
-  created_at: string;
-  updated_at: string;
-};
+  date_of_birth: string | null;
+  gender: string | null;
+  address: string | null;
+  phone_number: string | null;
+  hire_date: string | null;
+  salary: number | null;
+}
 
-type Doctor = {
-  id: string;
-  name: string;
-  email: string | null;
-  department: string;
-  specialization: string;
-  qualification: string | null;
-  experience: number | null;
-  contact_number: string | null;
-};
-
-function StaffPage() {
+export default function StaffPage() {
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
-  const [isAddDoctorDialogOpen, setIsAddDoctorDialogOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState("staff");
+  const [departmentFilter, setDepartmentFilter] = useState("");
   const queryClient = useQueryClient();
 
-  // Fetch staff members
-  const { data: staff, isLoading: staffLoading, refetch: refetchStaff } = useQuery({
-    queryKey: ["staff"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("staff")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (error) {
-        toast.error("Failed to fetch staff");
-        throw error;
-      }
-
-      return data as Staff[];
-    },
-  });
-
-  // Fetch doctors
-  const { data: doctors, isLoading: doctorsLoading, refetch: refetchDoctors } = useQuery({
-    queryKey: ["doctors"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("doctors")
-        .select("*")
-        .order("name", { ascending: true });
-
-      if (error) {
-        toast.error("Failed to fetch doctors");
-        throw error;
-      }
-
-      return data as Doctor[];
-    },
-  });
-
-  // Filter staff based on search term
-  const filteredStaff = staff?.filter((member) => {
-    return member.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-           member.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-           member.department.toLowerCase().includes(searchTerm.toLowerCase()) ||
-           member.designation.toLowerCase().includes(searchTerm.toLowerCase());
-  });
-
-  // Filter doctors based on search term
-  const filteredDoctors = doctors?.filter((doctor) => {
-    return doctor.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-           (doctor.email && doctor.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
-           doctor.department.toLowerCase().includes(searchTerm.toLowerCase()) ||
-           doctor.specialization.toLowerCase().includes(searchTerm.toLowerCase());
-  });
-
-  // Staff form
-  const staffForm = useForm({
+  const form = useForm({
     defaultValues: {
       name: "",
       email: "",
       department: "",
       designation: "",
-      phone: "",
-      joining_date: format(new Date(), "yyyy-MM-dd"),
-      status: "active",
+      date_of_birth: null,
+      gender: "",
+      address: "",
+      phone_number: "",
+      hire_date: null,
+      salary: 0,
     },
   });
 
-  // Doctor form
-  const doctorForm = useForm({
-    defaultValues: {
-      name: "",
-      email: "",
-      department: "",
-      specialization: "",
-      qualification: "",
-      experience: "",
-      contact_number: "",
-    },
-  });
-
-  // Add staff mutation
-  const addStaff = useMutation({
-    mutationFn: async (values: any) => {
-      const { error } = await supabase.from("staff").insert([values]);
-      
-      if (error) {
-        toast.error("Failed to add staff member");
-        throw error;
-      }
-    },
-    onSuccess: () => {
-      toast.success("Staff member added successfully");
-      setIsAddDialogOpen(false);
-      staffForm.reset();
-      refetchStaff();
-    },
-    onError: (error) => {
-      console.error("Error adding staff member:", error);
-    },
-  });
-
-  // Add doctor mutation
-  const addDoctor = useMutation({
-    mutationFn: async (values: any) => {
-      const { error } = await supabase.from("doctors").insert([{
-        ...values,
-        experience: values.experience ? parseInt(values.experience) : null,
-      }]);
-      
-      if (error) {
-        toast.error("Failed to add doctor");
-        throw error;
-      }
-    },
-    onSuccess: () => {
-      toast.success("Doctor added successfully");
-      setIsAddDoctorDialogOpen(false);
-      doctorForm.reset();
-      refetchDoctors();
-    },
-    onError: (error) => {
-      console.error("Error adding doctor:", error);
-    },
-  });
-
-  // Handle staff form submission
-  const onStaffSubmit = async (values: any) => {
-    await addStaff.mutateAsync(values);
-  };
-
-  // Handle doctor form submission
-  const onDoctorSubmit = async (values: any) => {
-    await addDoctor.mutateAsync(values);
-  };
-
-  // Add to staff from doctor
-  const addToStaff = async (doctor: Doctor) => {
-    try {
-      // Check if this doctor already exists as staff
-      const { data: existingStaff, error: checkError } = await supabase
+  const { data: staff, isLoading: staffLoading, refetch } = useQuery({
+    queryKey: ["staff"],
+    queryFn: async () => {
+      const { data, error } = await supabase
         .from("staff")
         .select("*")
-        .eq("email", doctor.email)
-        .maybeSingle();
-      
-      if (checkError) {
-        toast.error("Failed to check existing staff");
-        return;
-      }
-      
-      if (existingStaff) {
-        toast.info("This doctor is already registered as staff");
-        return;
-      }
-
-      // Add the doctor as a staff member
-      const { error } = await supabase
-        .from("staff")
-        .insert([{
-          name: doctor.name,
-          email: doctor.email || "",
-          department: doctor.department,
-          designation: "Doctor",
-          phone: doctor.contact_number,
-          joining_date: format(new Date(), "yyyy-MM-dd"),
-          status: "active",
-        }]);
+        .order("name");
       
       if (error) {
-        toast.error("Failed to add doctor to staff");
+        toast.error("Failed to load staff");
         throw error;
       }
       
-      toast.success("Doctor added to staff successfully");
-      refetchStaff();
-    } catch (error) {
-      console.error("Error adding doctor to staff:", error);
-    }
+      return data as Staff[];
+    },
+  });
+
+  const { data: departments } = useQuery({
+    queryKey: ["departments"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("staff")
+        .select("department")
+        .order("department");
+      
+      if (error) {
+        toast.error("Failed to load departments");
+        throw error;
+      }
+      
+      const uniqueDepartments = [...new Set(data.map(item => item.department))];
+      return uniqueDepartments;
+    },
+  });
+
+  const createStaff = useMutation({
+    mutationFn: async (data: any) => {
+      const { error } = await supabase
+        .from("staff")
+        .insert({
+          name: data.name,
+          email: data.email,
+          department: data.department,
+          designation: data.designation,
+          date_of_birth: data.date_of_birth,
+          gender: data.gender,
+          address: data.address,
+          phone_number: data.phone_number,
+          hire_date: data.hire_date,
+          salary: data.salary,
+        });
+      
+      if (error) {
+        toast.error("Failed to create staff");
+        throw error;
+      }
+    },
+    onSuccess: () => {
+      toast.success("Staff created successfully");
+      setIsDialogOpen(false);
+      form.reset();
+      queryClient.invalidateQueries({ queryKey: ["staff"] });
+    },
+    onError: (error) => {
+      console.error("Error creating staff:", error);
+    },
+  });
+
+  const filteredStaff = staff?.filter((person) => {
+    const nameMatch = person.name.toLowerCase().includes(searchTerm.toLowerCase());
+    const departmentMatch = !departmentFilter || person.department === departmentFilter;
+    return nameMatch && departmentMatch;
+  });
+
+  const onSubmit = (data: any) => {
+    createStaff.mutate(data);
   };
-
-  const departments = [
-    "Administration",
-    "Cardiology",
-    "Dermatology",
-    "Emergency",
-    "Gastroenterology",
-    "Gynecology",
-    "Neurology",
-    "Oncology",
-    "Ophthalmology",
-    "Orthopedics",
-    "Pediatrics",
-    "Psychiatry",
-    "Radiology",
-    "Surgery",
-  ];
-
-  const designations = [
-    "Doctor",
-    "Nurse",
-    "Receptionist",
-    "Administrator",
-    "Pharmacist",
-    "Lab Technician",
-    "Physical Therapist",
-    "Nutritionist",
-    "Psychologist",
-    "Janitor",
-    "Security",
-    "IT Support",
-  ];
 
   return (
     <AppLayout>
-      <PageHeader title="Staff Management" subtitle="Manage hospital staff and doctors" />
-      
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center w-full max-w-sm">
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid grid-cols-2 mb-4">
-              <TabsTrigger value="staff">
-                <Users className="mr-2 h-4 w-4" />
-                Staff
-              </TabsTrigger>
-              <TabsTrigger value="doctors">
-                <Stethoscope className="mr-2 h-4 w-4" />
-                Doctors
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </div>
-        <div className="flex space-x-2">
-          <div className="w-full max-w-sm">
-            <Input 
-              placeholder="Search..." 
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full"
-            />
-          </div>
-          {activeTab === "staff" ? (
-            <Button onClick={() => setIsAddDialogOpen(true)}>
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Add Staff
-            </Button>
-          ) : (
-            <Button onClick={() => setIsAddDoctorDialogOpen(true)}>
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Add Doctor
-            </Button>
-          )}
-        </div>
-      </div>
-      
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsContent value="staff">
-          <Card>
+      <PageHeader
+        title="Staff Management"
+        subtitle="Manage hospital staff members and their details"
+      >
+        <Button onClick={() => setIsDialogOpen(true)}>
+          <PlusCircle className="mr-2 h-4 w-4" /> Add Staff
+        </Button>
+      </PageHeader>
+
+      <Card className="mb-6">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-lg">Staff Members</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            <div className="flex items-center space-x-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input 
+                  placeholder="Search staff..." 
+                  className="pl-8" 
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+              <Select
+                value={departmentFilter || "all"}
+                onValueChange={(value) => setDepartmentFilter(value === "all" ? "" : value)}
+              >
+                <SelectTrigger className="w-[180px]">
+                  <SelectValue placeholder="Filter by department" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Departments</SelectItem>
+                  {departments?.map((dept) => (
+                    <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button variant="outline" size="icon" onClick={() => refetch()}>
+                <Filter className="h-4 w-4 mr-2" />
+              </Button>
+            </div>
+
             {staffLoading ? (
-              <div className="p-8 flex justify-center">Loading staff...</div>
+              <div className="text-center py-8">Loading staff...</div>
             ) : filteredStaff && filteredStaff.length > 0 ? (
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Department</TableHead>
                     <TableHead>Designation</TableHead>
-                    <TableHead>Department</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Phone</TableHead>
-                    <TableHead>Joining Date</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead>Phone Number</TableHead>
+                    <TableHead>Salary</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredStaff.map((member) => (
-                    <TableRow key={member.id}>
-                      <TableCell className="font-medium">
-                        {member.name}
-                      </TableCell>
-                      <TableCell>
-                        {member.designation}
-                      </TableCell>
-                      <TableCell>
-                        {member.department}
-                      </TableCell>
-                      <TableCell>
-                        {member.email}
-                      </TableCell>
-                      <TableCell>
-                        {member.phone || '—'}
-                      </TableCell>
-                      <TableCell>
-                        {format(new Date(member.joining_date), 'dd/MM/yyyy')}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          className={
-                            member.status === "active"
-                              ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300"
-                              : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300"
-                          }
-                        >
-                          {member.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button variant="ghost" size="icon">
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive">
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
+                  {filteredStaff.map((person) => (
+                    <TableRow key={person.id}>
+                      <TableCell className="font-medium">{person.name}</TableCell>
+                      <TableCell>{person.email}</TableCell>
+                      <TableCell>{person.department}</TableCell>
+                      <TableCell>{person.designation}</TableCell>
+                      <TableCell>{person.phone_number || "—"}</TableCell>
+                      <TableCell>₹{person.salary || 0}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             ) : (
-              <div className="p-8 text-center text-muted-foreground">
-                {searchTerm ? "No staff found matching your search" : "No staff found"}
+              <div className="text-center py-8 text-muted-foreground">
+                {searchTerm || departmentFilter ? "No staff match your filters" : "No staff found"}
               </div>
             )}
-          </Card>
-        </TabsContent>
-        
-        <TabsContent value="doctors">
-          <Card>
-            {doctorsLoading ? (
-              <div className="p-8 flex justify-center">Loading doctors...</div>
-            ) : filteredDoctors && filteredDoctors.length > 0 ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Department</TableHead>
-                    <TableHead>Specialization</TableHead>
-                    <TableHead>Qualification</TableHead>
-                    <TableHead>Experience</TableHead>
-                    <TableHead>Contact</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredDoctors.map((doctor) => (
-                    <TableRow key={doctor.id}>
-                      <TableCell className="font-medium">
-                        {doctor.name}
-                      </TableCell>
-                      <TableCell>
-                        {doctor.department}
-                      </TableCell>
-                      <TableCell>
-                        {doctor.specialization}
-                      </TableCell>
-                      <TableCell>
-                        {doctor.qualification || '—'}
-                      </TableCell>
-                      <TableCell>
-                        {doctor.experience ? `${doctor.experience} years` : '—'}
-                      </TableCell>
-                      <TableCell>
-                        {doctor.contact_number || '—'}
-                      </TableCell>
-                      <TableCell>
-                        {doctor.email || '—'}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button 
-                            variant="outline" 
-                            size="sm"
-                            onClick={() => addToStaff(doctor)}
-                            title="Add to staff"
-                          >
-                            <UserPlus className="h-4 w-4 mr-1" />
-                            Staff
-                          </Button>
-                          <Button variant="ghost" size="icon">
-                            <FileEdit className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            ) : (
-              <div className="p-8 text-center text-muted-foreground">
-                {searchTerm ? "No doctors found matching your search" : "No doctors found"}
-              </div>
-            )}
-          </Card>
-        </TabsContent>
-      </Tabs>
+          </div>
+        </CardContent>
+      </Card>
 
-      {/* Add Staff Dialog */}
-      <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-[600px]">
           <DialogHeader>
             <DialogTitle>Add New Staff Member</DialogTitle>
           </DialogHeader>
-          
-          <Form {...staffForm}>
-            <form onSubmit={staffForm.handleSubmit(onStaffSubmit)} className="space-y-6">
-              <FormField
-                control={staffForm.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Full Name</FormLabel>
-                    <FormControl>
-                      <Input required {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              
-              <div className="grid grid-cols-2 gap-4">
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
-                  control={staffForm.control}
+                  control={form.control}
+                  name="name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Staff name" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Staff email" type="email" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
                   name="department"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Department</FormLabel>
-                      <Select 
-                        onValueChange={field.onChange} 
-                        value={field.value || undefined}
-                      >
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                           <SelectTrigger>
                             <SelectValue placeholder="Select department" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {departments.map((dept) => (
+                          {departments?.map((dept) => (
                             <SelectItem key={dept} value={dept}>{dept}</SelectItem>
                           ))}
                         </SelectContent>
@@ -494,250 +288,175 @@ function StaffPage() {
                     </FormItem>
                   )}
                 />
-                
                 <FormField
-                  control={staffForm.control}
+                  control={form.control}
                   name="designation"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Designation</FormLabel>
-                      <Select 
-                        onValueChange={field.onChange} 
-                        value={field.value || undefined}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select designation" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {designations.map((desig) => (
-                            <SelectItem key={desig} value={desig}>{desig}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={staffForm.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email</FormLabel>
                       <FormControl>
-                        <Input type="email" required {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={staffForm.control}
-                  name="phone"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Phone</FormLabel>
-                      <FormControl>
-                        <Input {...field} />
+                        <Input placeholder="Staff designation" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
               </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={staffForm.control}
-                  name="joining_date"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Joining Date</FormLabel>
-                      <FormControl>
-                        <Input type="date" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={staffForm.control}
-                  name="status"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Status</FormLabel>
-                      <Select 
-                        onValueChange={field.onChange} 
-                        value={field.value || undefined}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select status" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="active">Active</SelectItem>
-                          <SelectItem value="inactive">Inactive</SelectItem>
-                          <SelectItem value="on-leave">On Leave</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              
-              <DialogFooter>
-                <Button variant="outline" type="button" onClick={() => setIsAddDialogOpen(false)}>
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={addStaff.isPending}>
-                  {addStaff.isPending ? "Adding..." : "Add Staff Member"}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
 
-      {/* Add Doctor Dialog */}
-      <Dialog open={isAddDoctorDialogOpen} onOpenChange={setIsAddDoctorDialogOpen}>
-        <DialogContent className="sm:max-w-[600px]">
-          <DialogHeader>
-            <DialogTitle>Add New Doctor</DialogTitle>
-          </DialogHeader>
-          
-          <Form {...doctorForm}>
-            <form onSubmit={doctorForm.handleSubmit(onDoctorSubmit)} className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="date_of_birth"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-col">
+                      <FormLabel>Date of Birth</FormLabel>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              variant={"outline"}
+                              className={cn(
+                                "w-full pl-3 text-left font-normal",
+                                !field.value && "text-muted-foreground"
+                              )}
+                            >
+                              {field.value ? (
+                                format(field.value, "PPP")
+                              ) : (
+                                <span>Pick a date</span>
+                              )}
+                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={field.value}
+                            onSelect={field.onChange}
+                            disabled={(date) =>
+                              date > new Date()
+                            }
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="gender"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Gender</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select gender" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="male">Male</SelectItem>
+                          <SelectItem value="female">Female</SelectItem>
+                          <SelectItem value="other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
               <FormField
-                control={doctorForm.control}
-                name="name"
+                control={form.control}
+                name="address"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Full Name</FormLabel>
+                    <FormLabel>Address</FormLabel>
                     <FormControl>
-                      <Input required {...field} />
+                      <Textarea placeholder="Staff address" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-              
-              <div className="grid grid-cols-2 gap-4">
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
-                  control={doctorForm.control}
-                  name="department"
+                  control={form.control}
+                  name="phone_number"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Department</FormLabel>
-                      <Select 
-                        onValueChange={field.onChange} 
-                        value={field.value || undefined}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select department" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {departments.map((dept) => (
-                            <SelectItem key={dept} value={dept}>{dept}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <FormLabel>Phone Number</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Staff phone number" type="tel" {...field} />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-                
                 <FormField
-                  control={doctorForm.control}
-                  name="specialization"
+                  control={form.control}
+                  name="hire_date"
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Specialization</FormLabel>
-                      <FormControl>
-                        <Input required {...field} />
-                      </FormControl>
+                    <FormItem className="flex flex-col">
+                      <FormLabel>Hire Date</FormLabel>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              variant={"outline"}
+                              className={cn(
+                                "w-full pl-3 text-left font-normal",
+                                !field.value && "text-muted-foreground"
+                              )}
+                            >
+                              {field.value ? (
+                                format(field.value, "PPP")
+                              ) : (
+                                <span>Pick a date</span>
+                              )}
+                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={field.value}
+                            onSelect={field.onChange}
+                            initialFocus
+                          />
+                        </PopoverContent>
+                      </Popover>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
               </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={doctorForm.control}
-                  name="qualification"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Qualification</FormLabel>
-                      <FormControl>
-                        <Input {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={doctorForm.control}
-                  name="experience"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Experience (years)</FormLabel>
-                      <FormControl>
-                        <Input type="number" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={doctorForm.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email</FormLabel>
-                      <FormControl>
-                        <Input type="email" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={doctorForm.control}
-                  name="contact_number"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Contact Number</FormLabel>
-                      <FormControl>
-                        <Input {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              
+
+              <FormField
+                control={form.control}
+                name="salary"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Salary</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Staff salary" type="number" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
               <DialogFooter>
-                <Button variant="outline" type="button" onClick={() => setIsAddDoctorDialogOpen(false)}>
+                <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={addDoctor.isPending}>
-                  {addDoctor.isPending ? "Adding..." : "Add Doctor"}
+                <Button type="submit" disabled={createStaff.isPending}>
+                  {createStaff.isPending ? "Creating..." : "Create Staff"}
                 </Button>
               </DialogFooter>
             </form>
@@ -747,5 +466,3 @@ function StaffPage() {
     </AppLayout>
   );
 }
-
-export default StaffPage;

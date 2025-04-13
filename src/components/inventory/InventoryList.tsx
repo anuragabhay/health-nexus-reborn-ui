@@ -15,7 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Edit2, Trash2, RefreshCcw, AlertCircle } from "lucide-react";
+import { Edit2, Trash2, RefreshCcw, AlertCircle, ShoppingCart } from "lucide-react";
 import { InventoryForm } from "./InventoryForm";
 import { 
   AlertDialog,
@@ -28,6 +28,12 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { format } from "date-fns";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { useForm } from "react-hook-form";
+import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
+import { Textarea } from "@/components/ui/textarea";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 interface InventoryItem {
   id: string;
@@ -60,8 +66,18 @@ export function InventoryList({ filter }: InventoryListProps) {
   const [currentItem, setCurrentItem] = useState<InventoryItem | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<InventoryItem | null>(null);
+  const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false);
+  const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
+  const queryClient = useQueryClient();
 
   const { toast } = useToast();
+
+  const requestForm = useForm({
+    defaultValues: {
+      quantity_requested: 1,
+      notes: "",
+    },
+  });
 
   useEffect(() => {
     fetchInventoryItems();
@@ -169,6 +185,69 @@ export function InventoryList({ filter }: InventoryListProps) {
     setIsDeleteDialogOpen(true);
   };
 
+  const handleRequestItem = (item: InventoryItem) => {
+    setSelectedItem(item);
+    setIsRequestDialogOpen(true);
+    requestForm.reset({
+      quantity_requested: 1,
+      notes: ""
+    });
+  };
+
+  const onSubmitRequest = async (data: any) => {
+    if (!selectedItem) return;
+    
+    try {
+      // Try to use the RPC function first
+      try {
+        const { error } = await supabase
+          .rpc('create_inventory_request', {
+            p_item_id: selectedItem.id,
+            p_quantity: data.quantity_requested,
+            p_notes: data.notes
+          });
+        
+        if (error) {
+          throw error;
+        }
+      } catch (rpcError) {
+        console.error("Error using RPC function:", rpcError);
+        
+        // Fallback if the RPC function doesn't exist
+        const { error } = await supabase
+          .from('inventory_items')
+          .update({
+            notes: `Requested: ${data.quantity_requested} units. Notes: ${data.notes || 'None'}`,
+            status: "requested"
+          })
+          .eq('id', selectedItem.id);
+        
+        if (error) throw error;
+      }
+      
+      toast({
+        title: "Request Submitted",
+        description: `Request for ${selectedItem.item_name} has been submitted.`
+      });
+      
+      // Refresh any related queries
+      if (queryClient) {
+        queryClient.invalidateQueries({ queryKey: ["pharmacy-inventory-requests"] });
+        queryClient.invalidateQueries({ queryKey: ["main-inventory-medications"] });
+      }
+      
+      setIsRequestDialogOpen(false);
+      fetchInventoryItems(); // Refresh the inventory list
+    } catch (error) {
+      console.error("Error creating inventory request:", error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Could not submit inventory request. Please try again later."
+      });
+    }
+  };
+
   const getStockStatus = (quantity: number, reorderLevel: number | null) => {
     const level = reorderLevel || 10;
     if (quantity <= 0) return "Out of Stock";
@@ -187,6 +266,11 @@ export function InventoryList({ filter }: InventoryListProps) {
       default:
         return "secondary";
     }
+  };
+
+  // Determine if the category is "Medication" for pharmacy-related items
+  const isPharmacyItem = (category: string) => {
+    return category === "Medication";
   };
 
   return (
@@ -259,10 +343,18 @@ export function InventoryList({ filter }: InventoryListProps) {
                   {filteredItems.map((item) => {
                     const stockStatus = getStockStatus(item.quantity, item.reorder_level);
                     const badgeVariant = getStatusBadgeVariant(item.status);
+                    const isPharma = isPharmacyItem(item.category);
                     
                     return (
                       <TableRow key={item.id}>
-                        <TableCell className="font-medium">{item.item_name}</TableCell>
+                        <TableCell className="font-medium">
+                          {item.item_name}
+                          {isPharma && (
+                            <Badge className="ml-2 bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300">
+                              Pharmacy
+                            </Badge>
+                          )}
+                        </TableCell>
                         <TableCell>
                           <Badge variant="outline">{item.category}</Badge>
                         </TableCell>
@@ -287,6 +379,11 @@ export function InventoryList({ filter }: InventoryListProps) {
                             <Button variant="outline" size="sm" onClick={() => handleEdit(item)}>
                               <Edit2 className="h-4 w-4" />
                             </Button>
+                            {isPharma && (
+                              <Button variant="outline" size="sm" onClick={() => handleRequestItem(item)}>
+                                <ShoppingCart className="h-4 w-4 text-blue-500" />
+                              </Button>
+                            )}
                             <Button variant="outline" size="sm" onClick={() => confirmDelete(item)}>
                               <Trash2 className="h-4 w-4 text-destructive" />
                             </Button>
@@ -332,6 +429,65 @@ export function InventoryList({ filter }: InventoryListProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Request Item Dialog */}
+      <Dialog open={isRequestDialogOpen} onOpenChange={setIsRequestDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Request Item for Pharmacy</DialogTitle>
+          </DialogHeader>
+          <Form {...requestForm}>
+            <form onSubmit={requestForm.handleSubmit(onSubmitRequest)} className="space-y-6">
+              <div className="flex items-center space-x-4 p-4 bg-muted rounded-md">
+                <div className="flex-1">
+                  <p className="font-medium">{selectedItem?.item_name}</p>
+                  <p className="text-sm text-muted-foreground">Current quantity: {selectedItem?.quantity} {selectedItem?.unit}</p>
+                </div>
+              </div>
+
+              <FormField
+                control={requestForm.control}
+                name="quantity_requested"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Quantity</FormLabel>
+                    <FormControl>
+                      <Input 
+                        type="number" 
+                        min="1" 
+                        {...field} 
+                        onChange={(e) => field.onChange(parseInt(e.target.value))} 
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={requestForm.control}
+                name="notes"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Notes</FormLabel>
+                    <FormControl>
+                      <Textarea {...field} placeholder="Reason for request or any special instructions" />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setIsRequestDialogOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit">
+                  Submit Request
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

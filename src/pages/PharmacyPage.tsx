@@ -1,9 +1,9 @@
+
 import { useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PrescriptionsList } from "@/components/pharmacy/PrescriptionsList";
-import { InventoryManagement } from "@/components/pharmacy/InventoryManagement";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query"; // Fixed import
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -72,40 +73,43 @@ export default function PharmacyPage() {
   const { data: inventoryRequests, isLoading: requestsLoading } = useQuery({
     queryKey: ["pharmacy-inventory-requests"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .rpc('get_pharmacy_inventory_requests');
-      
-      if (error) {
-        if (error.message.includes("function get_pharmacy_inventory_requests() does not exist")) {
-          const { data: itemsData, error: itemsError } = await supabase
-            .from("inventory_items")
-            .select("*, status")
-            .eq("category", "Medication")
-            .order("item_name");
-          
-          if (itemsError) {
-            toast.error("Failed to load inventory requests");
-            throw itemsError;
-          }
-          
-          return itemsData.map((item: any) => ({
-            id: item.id,
-            item_id: item.id,
-            item_name: item.item_name,
-            quantity_requested: 0,
-            status: "pending",
-            notes: null,
-            request_date: new Date().toISOString(),
-            approved_date: null,
-            fulfilled_date: null,
-          }));
-        } else {
-          toast.error("Failed to load inventory requests");
+      try {
+        const { data, error } = await supabase
+          .rpc('get_pharmacy_inventory_requests');
+        
+        if (error) {
+          console.error("Error using RPC function:", error);
           throw error;
         }
+        
+        return data as PharmacyInventoryRequest[];
+      } catch (error) {
+        console.error("Error with inventory requests:", error);
+        
+        // Fallback if RPC function doesn't exist or fails
+        const { data: itemsData, error: itemsError } = await supabase
+          .from("inventory_items")
+          .select("*")
+          .eq("category", "Medication")
+          .order("item_name");
+        
+        if (itemsError) {
+          toast.error("Failed to load inventory requests");
+          throw itemsError;
+        }
+        
+        return itemsData.map((item: any) => ({
+          id: item.id,
+          item_id: item.id,
+          item_name: item.item_name,
+          quantity_requested: 0,
+          status: "pending",
+          notes: null,
+          request_date: new Date().toISOString(),
+          approved_date: null,
+          fulfilled_date: null,
+        })) as PharmacyInventoryRequest[];
       }
-      
-      return data;
     },
   });
 
@@ -138,30 +142,33 @@ export default function PharmacyPage() {
 
   const createInventoryRequest = useMutation({
     mutationFn: async (data: any) => {
-      const { error } = await supabase
-        .rpc('create_inventory_request', {
-          p_item_id: data.item_id,
-          p_quantity: data.quantity_requested,
-          p_notes: data.notes
-        });
-      
-      if (error) {
-        if (error.message.includes("function create_inventory_request() does not exist")) {
-          const { error: updateError } = await supabase
-            .from("inventory_items")
-            .update({
-              notes: `Requested: ${data.quantity_requested} units. Notes: ${data.notes || 'None'}`,
-              status: "requested"
-            })
-            .eq("id", data.item_id);
-          
-          if (updateError) {
-            toast.error("Failed to create inventory request");
-            throw updateError;
-          }
-        } else {
-          toast.error("Failed to create inventory request");
+      try {
+        const { error } = await supabase
+          .rpc('create_inventory_request', {
+            p_item_id: data.item_id,
+            p_quantity: data.quantity_requested,
+            p_notes: data.notes || null
+          });
+        
+        if (error) {
+          console.error("Error using RPC function:", error);
           throw error;
+        }
+      } catch (error) {
+        console.error("Error creating request:", error);
+        
+        // Fallback mechanism - update the inventory item with a note
+        const { error: updateError } = await supabase
+          .from("inventory_items")
+          .update({
+            notes: `Requested: ${data.quantity_requested} units. Notes: ${data.notes || 'None'}`,
+            status: "requested"
+          })
+          .eq("id", data.item_id);
+        
+        if (updateError) {
+          toast.error("Failed to create inventory request");
+          throw updateError;
         }
       }
     },
@@ -170,9 +177,11 @@ export default function PharmacyPage() {
       setIsRequestDialogOpen(false);
       requestForm.reset();
       queryClient.invalidateQueries({ queryKey: ["pharmacy-inventory-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["main-inventory-medications"] });
     },
     onError: (error) => {
       console.error("Error creating inventory request:", error);
+      toast.error("Failed to create inventory request");
     },
   });
 
@@ -295,9 +304,9 @@ export default function PharmacyPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {inventoryRequests.map((request: any) => (
+                    {inventoryRequests.map((request) => (
                       <TableRow key={request.id}>
-                        <TableCell className="font-medium">{request.item?.item_name || "Unknown Item"}</TableCell>
+                        <TableCell className="font-medium">{request.item_name}</TableCell>
                         <TableCell>{request.quantity_requested}</TableCell>
                         <TableCell>
                           <Badge

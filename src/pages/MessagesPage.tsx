@@ -3,12 +3,11 @@ import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -16,11 +15,9 @@ import {
   PlusCircle, 
   Inbox,
   Search,
-  MessageCircleQuestion,
   CheckCheck, 
   Clock, 
   AlertCircle,
-  ChevronRight,
   Users,
   UserRound,
   Send,
@@ -34,7 +31,6 @@ import {
   DialogContent, 
   DialogHeader, 
   DialogTitle,
-  DialogDescription,
   DialogFooter
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -45,7 +41,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "@/contexts/AuthContext";
 
 type Staff = {
@@ -77,7 +73,17 @@ export default function MessagesPage() {
   const [activeTab, setActiveTab] = useState("inbox");
   const [searchTerm, setSearchTerm] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState<string | null>(null);
+  const [authChecking, setAuthChecking] = useState(true);
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    // Check if user is authenticated after a short delay
+    const timer = setTimeout(() => {
+      setAuthChecking(false);
+    }, 1000);
+    
+    return () => clearTimeout(timer);
+  }, [user]);
 
   // Get current staff user info
   const { data: currentStaff, isLoading: staffLoading } = useQuery({
@@ -89,7 +95,7 @@ export default function MessagesPage() {
         .from("staff")
         .select("*")
         .eq("user_id", user.id)
-        .single();
+        .maybeSingle();
         
       if (error) {
         console.error("Error fetching current staff:", error);
@@ -101,7 +107,7 @@ export default function MessagesPage() {
     enabled: !!user,
   });
   
-  const currentUserId = currentStaff?.id || "current-user";
+  const currentUserId = currentStaff?.id || null;
 
   const { data: staff, isLoading: contactsLoading } = useQuery({
     queryKey: ["staff"],
@@ -119,6 +125,7 @@ export default function MessagesPage() {
       
       return data as Staff[];
     },
+    enabled: !!currentStaff,
   });
 
   const { data: departments } = useQuery({
@@ -137,12 +144,13 @@ export default function MessagesPage() {
       const uniqueDepartments = [...new Set(data.map(item => item.department))];
       return uniqueDepartments;
     },
+    enabled: !!currentStaff,
   });
 
   const { data: messages, isLoading } = useQuery({
     queryKey: ["messages", activeTab, currentUserId],
     queryFn: async () => {
-      if (!currentUserId || currentUserId === "current-user") {
+      if (!currentUserId) {
         return [];
       }
       
@@ -171,7 +179,7 @@ export default function MessagesPage() {
         recipient_name: message.recipient?.name || "Unknown"
       })) as Message[];
     },
-    enabled: !!currentUserId && currentUserId !== "current-user",
+    enabled: !!currentUserId,
   });
 
   const markAsRead = useMutation({
@@ -193,7 +201,7 @@ export default function MessagesPage() {
 
   const sendMessage = useMutation({
     mutationFn: async (data: any) => {
-      if (!currentUserId || currentUserId === "current-user") {
+      if (!currentUserId) {
         toast.error("You need to be logged in as staff to send messages");
         throw new Error("Not logged in as staff");
       }
@@ -259,7 +267,7 @@ export default function MessagesPage() {
     return nameMatch && departmentMatch;
   });
 
-  if (staffLoading) {
+  if (authChecking || staffLoading) {
     return (
       <AppLayout>
         <div className="flex items-center justify-center h-64">
@@ -281,6 +289,7 @@ export default function MessagesPage() {
           <h3 className="text-xl font-semibold mb-2">Staff Account Required</h3>
           <p className="text-muted-foreground mb-4">
             You need to be logged in with a staff account to access the messaging system.
+            Please log in with a staff account or contact your administrator to assign you a staff role.
           </p>
           <Button asChild>
             <a href="/settings">Go to Settings</a>
@@ -299,10 +308,7 @@ export default function MessagesPage() {
       
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card className="md:col-span-1">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-lg">Contacts</CardTitle>
-          </CardHeader>
-          <CardContent>
+          <CardContent className="p-4">
             <div className="space-y-4">
               <div className="flex items-center space-x-2">
                 <div className="relative flex-1">
@@ -366,9 +372,9 @@ export default function MessagesPage() {
         </Card>
         
         <Card className="md:col-span-2">
-          <CardHeader className="pb-2 border-b">
+          <CardContent className="p-0">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList>
+              <TabsList className="w-full border-b rounded-none flex justify-start px-4 pt-2">
                 <TabsTrigger value="inbox" className="flex items-center">
                   <Inbox className="h-4 w-4 mr-2" />
                   Inbox
@@ -379,11 +385,7 @@ export default function MessagesPage() {
                   New Message
                 </TabsTrigger>
               </TabsList>
-            </Tabs>
-          </CardHeader>
-          
-          <CardContent className="p-0">
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+              
               <TabsContent value="inbox" className="m-0">
                 <div className="grid grid-cols-1 md:grid-cols-3 h-[calc(100vh-250px)]">
                   <div className="border-r overflow-auto">
@@ -501,7 +503,10 @@ export default function MessagesPage() {
                                   Read
                                 </div>
                               ) : (
-                                <div className="text-xs text-muted-foreground">Delivered</div>
+                                <div className="flex items-center text-xs text-muted-foreground">
+                                  <Clock className="h-3 w-3 mr-1" />
+                                  Delivered
+                                </div>
                               )}
                             </div>
                           </div>
@@ -640,6 +645,27 @@ export default function MessagesPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Create a special dialog for users who aren't staff */}
+      <Dialog open={!currentStaff && !staffLoading && !authChecking}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Staff Account Required</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col items-center justify-center py-4 text-center">
+            <AlertCircle className="h-12 w-12 text-amber-500 mb-4" />
+            <p className="mb-4">
+              You need to be logged in with a staff account to access the messaging system.
+              Please log in with a staff account or contact your administrator.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button asChild>
+              <a href="/settings">Go to Settings</a>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppLayout>
   );
 }
