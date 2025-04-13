@@ -37,6 +37,8 @@ type Patient = {
 type Doctor = {
   id: string;
   name: string;
+  specialization?: string;
+  department?: string;
 };
 
 type AppointmentFormData = {
@@ -81,14 +83,13 @@ export default function AppointmentsPage() {
     },
   });
 
-  // Fetch doctors for dropdown (using staff table)
+  // Fetch doctors from the doctors table instead of staff
   const { data: doctors } = useQuery({
     queryKey: ['doctors'],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('staff')
-        .select('id, name')
-        .eq('designation', 'Doctor')  // Only fetch staff with Doctor designation
+        .from('doctors')
+        .select('id, name, specialization, department')
         .order('name', { ascending: true });
         
       if (error) {
@@ -144,6 +145,7 @@ export default function AppointmentsPage() {
         notes: ""
       });
       // Invalidate and refetch
+      queryClient.invalidateQueries({ queryKey: ['appointments'] });
       queryClient.invalidateQueries({ queryKey: ['todayAppointments'] });
     },
     onError: (error) => {
@@ -217,12 +219,14 @@ export default function AppointmentsPage() {
                       <SelectValue placeholder="Select doctor" />
                     </SelectTrigger>
                     <SelectContent>
-                      {doctors?.map(doctor => (
-                        <SelectItem key={doctor.id} value={doctor.name}>
-                          Dr. {doctor.name}
-                        </SelectItem>
-                      ))}
-                      {(!doctors || doctors.length === 0) && (
+                      {doctors && doctors.length > 0 ? (
+                        doctors.map(doctor => (
+                          <SelectItem key={doctor.id} value={doctor.name}>
+                            Dr. {doctor.name} {doctor.specialization ? `(${doctor.specialization})` : ''}
+                          </SelectItem>
+                        ))
+                      ) : (
+                        /* Fallback items if no doctors are found */
                         <>
                           <SelectItem value="Dr. Ryan Sylla">Dr. Ryan Sylla</SelectItem>
                           <SelectItem value="Dr. James">Dr. James</SelectItem>
