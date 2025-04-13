@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -73,31 +74,46 @@ export default function PharmacyPage() {
     queryKey: ["pharmacy-inventory-requests"],
     queryFn: async () => {
       try {
-        const { data, error } = await supabase
-          .from("inventory_items")
-          .select("*")
-          .eq("category", "Medication")
-          .order("item_name");
+        // Try to use RPC function first
+        let result;
         
-        if (error) {
-          toast.error("Failed to load inventory items");
-          throw error;
+        try {
+          const { data, error } = await supabase.rpc('get_pharmacy_inventory_requests');
+          if (!error) {
+            result = data;
+          }
+        } catch (rpcError) {
+          console.log("RPC function not available, falling back to regular query");
         }
         
-        return data.map((item: any) => ({
-          id: item.id,
-          item_id: item.id,
-          item_name: item.item_name,
-          quantity_requested: 0,
-          status: "pending",
-          notes: null,
-          request_date: new Date().toISOString(),
-          approved_date: null,
-          fulfilled_date: null,
-        })) as PharmacyInventoryRequest[];
+        // Fallback if RPC doesn't work
+        if (!result) {
+          const { data, error } = await supabase
+            .from("inventory_items")
+            .select("*")
+            .eq("category", "Medication")
+            .eq("status", "requested")
+            .order("item_name");
+          
+          if (error) throw error;
+          
+          result = data.map(item => ({
+            id: item.id,
+            item_id: item.id,
+            item_name: item.item_name,
+            quantity_requested: item.notes ? parseInt(item.notes.match(/Requested: (\d+)/)?.[1] || "0") : 0,
+            status: item.status,
+            notes: item.notes,
+            request_date: item.updated_at,
+            approved_date: null,
+            fulfilled_date: null,
+          }));
+        }
+        
+        return result as PharmacyInventoryRequest[];
       } catch (error) {
         console.error("Error with inventory requests:", error);
-        
+        toast.error("Failed to load inventory requests");
         return [] as PharmacyInventoryRequest[];
       }
     },
@@ -125,7 +141,7 @@ export default function PharmacyPage() {
   const requestForm = useForm({
     defaultValues: {
       item_id: "",
-      quantity_requested: 0,
+      quantity_requested: 1,
       notes: "",
     },
   });
@@ -133,6 +149,23 @@ export default function PharmacyPage() {
   const createInventoryRequest = useMutation({
     mutationFn: async (data: any) => {
       try {
+        // Try to use the RPC function first
+        try {
+          const { error } = await supabase
+            .rpc('create_inventory_request', {
+              p_item_id: data.item_id,
+              p_quantity: data.quantity_requested,
+              p_notes: data.notes || null
+            });
+          
+          if (!error) {
+            return { success: true };
+          }
+        } catch (rpcError) {
+          console.error("Error using RPC function:", rpcError);
+        }
+        
+        // Fallback if the RPC function doesn't exist
         const { error } = await supabase
           .from("inventory_items")
           .update({
@@ -142,9 +175,10 @@ export default function PharmacyPage() {
           .eq("id", data.item_id);
         
         if (error) {
-          toast.error("Failed to create inventory request");
           throw error;
         }
+        
+        return { success: true };
       } catch (error) {
         console.error("Error creating request:", error);
         throw error;
@@ -156,6 +190,7 @@ export default function PharmacyPage() {
       requestForm.reset();
       queryClient.invalidateQueries({ queryKey: ["pharmacy-inventory-requests"] });
       queryClient.invalidateQueries({ queryKey: ["main-inventory-medications"] });
+      queryClient.invalidateQueries({ queryKey: ["pharmacy-inventory"] });
     },
     onError: (error) => {
       console.error("Error creating inventory request:", error);
@@ -304,7 +339,7 @@ export default function PharmacyPage() {
                         <TableCell>{new Date(request.request_date).toLocaleDateString()}</TableCell>
                         <TableCell>{request.approved_date ? new Date(request.approved_date).toLocaleDateString() : "—"}</TableCell>
                         <TableCell>{request.fulfilled_date ? new Date(request.fulfilled_date).toLocaleDateString() : "—"}</TableCell>
-                        <TableCell>{request.notes || "—"}</TableCell>
+                        <TableCell>{request.notes ? request.notes.replace(/Requested: \d+ units\. Notes: /, '') : "—"}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -361,7 +396,7 @@ export default function PharmacyPage() {
                           </SelectItem>
                         ))}
                         {(!mainInventory || mainInventory.length === 0) && (
-                          <SelectItem value="no-items">No medications available</SelectItem>
+                          <SelectItem value="no-items-available">No medications available</SelectItem>
                         )}
                       </SelectContent>
                     </Select>
@@ -380,7 +415,7 @@ export default function PharmacyPage() {
                         type="number" 
                         min="1" 
                         {...field} 
-                        onChange={(e) => field.onChange(parseInt(e.target.value))} 
+                        onChange={(e) => field.onChange(parseInt(e.target.value) || 1)} 
                       />
                     </FormControl>
                   </FormItem>

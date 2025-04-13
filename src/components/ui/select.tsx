@@ -114,10 +114,12 @@ const SelectItem = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>
 >(({ className, children, ...props }, ref) => {
-  // Add validation to ensure value is not empty string
-  if (props.value === "") {
-    console.warn("SelectItem received empty string value, using 'default' instead");
-    props.value = "default";
+  // Ensure value is not empty string, default to a fallback if needed
+  const safeProps = { ...props };
+  
+  if (!safeProps.value || safeProps.value === "") {
+    console.warn("SelectItem received empty string value, using 'default-item' instead");
+    safeProps.value = "default-item";
   }
 
   return (
@@ -127,7 +129,7 @@ const SelectItem = React.forwardRef<
         "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         className
       )}
-      {...props}
+      {...safeProps}
     >
       <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
         <SelectPrimitive.ItemIndicator>

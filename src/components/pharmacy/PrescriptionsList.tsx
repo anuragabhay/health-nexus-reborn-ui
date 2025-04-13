@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -209,6 +210,7 @@ export function PrescriptionsList() {
     },
     onError: (error) => {
       console.error("Error creating prescription:", error);
+      toast.error("Failed to create prescription: " + (error as Error).message);
     },
   });
 
@@ -239,6 +241,8 @@ export function PrescriptionsList() {
       };
       
       setSelectedPrescription(prescriptionWithItems);
+      setIsDialogOpen(true);
+      setIsEditing(false);
       setIsLoading(false);
     } catch (error) {
       console.error("Error fetching prescription items:", error);
@@ -262,6 +266,24 @@ export function PrescriptionsList() {
     setIsDialogOpen(true);
     setPrescriptionItems([]);
     form.reset();
+  };
+
+  const handleUpdatePrescriptionStatus = async (id: string, newStatus: string) => {
+    try {
+      const { error } = await supabase
+        .from("prescriptions")
+        .update({ status: newStatus })
+        .eq("id", id);
+      
+      if (error) throw error;
+      
+      toast.success(`Prescription marked as ${newStatus}`);
+      refetch();
+      setIsDialogOpen(false);
+    } catch (error) {
+      console.error("Error updating prescription status:", error);
+      toast.error("Failed to update prescription status");
+    }
   };
 
   const medicationsAsBillingItems = medications?.map(med => ({
@@ -399,7 +421,7 @@ export function PrescriptionsList() {
                               </SelectItem>
                             ))}
                             {(!patients || patients.length === 0) && (
-                              <SelectItem value="no-patients">No patients available</SelectItem>
+                              <SelectItem value="no-patients-available">No patients available</SelectItem>
                             )}
                           </SelectContent>
                         </Select>
@@ -427,7 +449,7 @@ export function PrescriptionsList() {
                               </SelectItem>
                             ))}
                             {(!doctors || doctors.length === 0) && (
-                              <SelectItem value="no-doctors">No doctors available</SelectItem>
+                              <SelectItem value="no-doctors-available">No doctors available</SelectItem>
                             )}
                           </SelectContent>
                         </Select>
@@ -567,6 +589,24 @@ export function PrescriptionsList() {
               </div>
 
               <DialogFooter>
+                {selectedPrescription.status === "active" && (
+                  <>
+                    <Button 
+                      onClick={() => handleUpdatePrescriptionStatus(selectedPrescription.id, "completed")}
+                      variant="outline"
+                      className="bg-blue-100 text-blue-800 hover:bg-blue-200"
+                    >
+                      Mark as Completed
+                    </Button>
+                    <Button 
+                      onClick={() => handleUpdatePrescriptionStatus(selectedPrescription.id, "cancelled")}
+                      variant="outline"
+                      className="bg-red-100 text-red-800 hover:bg-red-200"
+                    >
+                      Cancel Prescription
+                    </Button>
+                  </>
+                )}
                 <Button onClick={() => setIsDialogOpen(false)}>Close</Button>
               </DialogFooter>
             </div>
