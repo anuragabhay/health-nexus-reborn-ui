@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -52,7 +53,8 @@ export const InventoryList = ({ filter }: InventoryListProps) => {
     
     // Apply filter based on component prop
     if (filter === "critical") {
-      query = query.filter("quantity", "lt", supabase.raw("reorder_level"));
+      // Fixed: Replace supabase.raw with a proper SQL filter condition
+      query = query.lte("quantity", supabase.rpc("fn_get_comparison_value", { ref_column: "reorder_level" }));
     }
     
     if (filter === "medication") {

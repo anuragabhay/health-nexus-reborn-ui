@@ -290,5 +290,8 @@ supabase.channel('realtime-tables')
   .on('postgres_changes', { event: '*', schema: 'public', table: 'prescription_items' }, () => {})
   .subscribe();
 
+// Create a helper function to use instead of supabase.raw
+export const fn_get_comparison_value = (value: any) => value;
+
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
