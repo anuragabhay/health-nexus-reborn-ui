@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -13,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useQueryClient } from "@tanstack/react-query"; // Fixed import
+import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -75,30 +74,17 @@ export default function PharmacyPage() {
     queryFn: async () => {
       try {
         const { data, error } = await supabase
-          .rpc('get_pharmacy_inventory_requests');
-        
-        if (error) {
-          console.error("Error using RPC function:", error);
-          throw error;
-        }
-        
-        return data as PharmacyInventoryRequest[];
-      } catch (error) {
-        console.error("Error with inventory requests:", error);
-        
-        // Fallback if RPC function doesn't exist or fails
-        const { data: itemsData, error: itemsError } = await supabase
           .from("inventory_items")
           .select("*")
           .eq("category", "Medication")
           .order("item_name");
         
-        if (itemsError) {
-          toast.error("Failed to load inventory requests");
-          throw itemsError;
+        if (error) {
+          toast.error("Failed to load inventory items");
+          throw error;
         }
         
-        return itemsData.map((item: any) => ({
+        return data.map((item: any) => ({
           id: item.id,
           item_id: item.id,
           item_name: item.item_name,
@@ -109,6 +95,10 @@ export default function PharmacyPage() {
           approved_date: null,
           fulfilled_date: null,
         })) as PharmacyInventoryRequest[];
+      } catch (error) {
+        console.error("Error with inventory requests:", error);
+        
+        return [] as PharmacyInventoryRequest[];
       }
     },
   });
@@ -144,21 +134,6 @@ export default function PharmacyPage() {
     mutationFn: async (data: any) => {
       try {
         const { error } = await supabase
-          .rpc('create_inventory_request', {
-            p_item_id: data.item_id,
-            p_quantity: data.quantity_requested,
-            p_notes: data.notes || null
-          });
-        
-        if (error) {
-          console.error("Error using RPC function:", error);
-          throw error;
-        }
-      } catch (error) {
-        console.error("Error creating request:", error);
-        
-        // Fallback mechanism - update the inventory item with a note
-        const { error: updateError } = await supabase
           .from("inventory_items")
           .update({
             notes: `Requested: ${data.quantity_requested} units. Notes: ${data.notes || 'None'}`,
@@ -166,10 +141,13 @@ export default function PharmacyPage() {
           })
           .eq("id", data.item_id);
         
-        if (updateError) {
+        if (error) {
           toast.error("Failed to create inventory request");
-          throw updateError;
+          throw error;
         }
+      } catch (error) {
+        console.error("Error creating request:", error);
+        throw error;
       }
     },
     onSuccess: () => {
@@ -351,7 +329,6 @@ export default function PharmacyPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Request Inventory Dialog */}
       <Dialog open={isRequestDialogOpen} onOpenChange={setIsRequestDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
@@ -376,10 +353,16 @@ export default function PharmacyPage() {
                       </FormControl>
                       <SelectContent>
                         {mainInventory?.map(item => (
-                          <SelectItem key={item.id} value={item.id}>
+                          <SelectItem 
+                            key={item.id} 
+                            value={item.id || "default-item-id"}
+                          >
                             {item.item_name} ({item.quantity} available)
                           </SelectItem>
                         ))}
+                        {(!mainInventory || mainInventory.length === 0) && (
+                          <SelectItem value="no-items">No medications available</SelectItem>
+                        )}
                       </SelectContent>
                     </Select>
                   </FormItem>

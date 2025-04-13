@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -158,7 +157,6 @@ export function PrescriptionsList() {
 
   const createPrescription = useMutation({
     mutationFn: async (data: any) => {
-      // First create the prescription
       const { data: newPrescription, error } = await supabase
         .from("prescriptions")
         .insert({
@@ -178,16 +176,15 @@ export function PrescriptionsList() {
       
       const prescriptionId = newPrescription[0].id;
       
-      // Then create prescription items
       if (prescriptionItems.length > 0) {
         const items = prescriptionItems.map(item => ({
           prescription_id: prescriptionId,
           medication_id: item.item_id,
           medication_name: item.item_description,
           quantity: item.quantity,
-          dosage: "As directed", // Default
-          frequency: "As needed", // Default
-          duration: `${item.quantity} days`, // Default
+          dosage: "As directed",
+          frequency: "As needed",
+          duration: `${item.quantity} days`,
           instructions: null,
         }));
         
@@ -216,13 +213,11 @@ export function PrescriptionsList() {
   });
 
   const filteredPrescriptions = prescriptions?.filter(prescription => {
-    // Apply search filter
     const matchesSearch = 
       prescription.patient_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       prescription.doctor_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (prescription.diagnosis && prescription.diagnosis.toLowerCase().includes(searchTerm.toLowerCase()));
     
-    // Apply status filter
     const matchesStatus = statusFilter ? prescription.status === statusFilter : true;
     
     return matchesSearch && matchesStatus;
@@ -269,7 +264,6 @@ export function PrescriptionsList() {
     form.reset();
   };
 
-  // Transform medications to billing items format for the editor
   const medicationsAsBillingItems = medications?.map(med => ({
     id: med.id,
     item_id: med.id,
@@ -374,7 +368,6 @@ export function PrescriptionsList() {
         </CardContent>
       </Card>
 
-      {/* Prescription Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -401,10 +394,13 @@ export function PrescriptionsList() {
                           </FormControl>
                           <SelectContent>
                             {patients?.map((patient) => (
-                              <SelectItem key={patient.id} value={patient.id}>
+                              <SelectItem key={patient.id} value={patient.id || "unknown-id"}>
                                 {patient.first_name} {patient.last_name}
                               </SelectItem>
                             ))}
+                            {(!patients || patients.length === 0) && (
+                              <SelectItem value="no-patients">No patients available</SelectItem>
+                            )}
                           </SelectContent>
                         </Select>
                         <FormMessage />
@@ -426,10 +422,13 @@ export function PrescriptionsList() {
                           </FormControl>
                           <SelectContent>
                             {doctors?.map((doctor) => (
-                              <SelectItem key={doctor.id} value={doctor.id}>
+                              <SelectItem key={doctor.id} value={doctor.id || "unknown-id"}>
                                 {doctor.name} - {doctor.specialization}
                               </SelectItem>
                             ))}
+                            {(!doctors || doctors.length === 0) && (
+                              <SelectItem value="no-doctors">No doctors available</SelectItem>
+                            )}
                           </SelectContent>
                         </Select>
                         <FormMessage />
@@ -485,7 +484,7 @@ export function PrescriptionsList() {
                     Cancel
                   </Button>
                   <Button type="submit" disabled={createPrescription.isPending}>
-                    {createPrescription.isPending ? "Saving..." : "Save Prescription"}
+                    {createPrescription.isPending ? "Creating..." : "Create Prescription"}
                   </Button>
                 </DialogFooter>
               </form>
