@@ -10,6 +10,7 @@ import {
   X,
   FileBarChart,
   MoreHorizontal,
+  Search,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -26,6 +27,7 @@ import { useForm } from "react-hook-form";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type Patient = {
   id: string;
@@ -38,7 +40,11 @@ export function PatientBilling() {
   const queryClient = useQueryClient();
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<string>("");
+  const [selectedPatientType, setSelectedPatientType] = useState<string>("OPD");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [activeTab, setActiveTab] = useState("opd");
 
+  // Fetch patients
   const { data: patients, isLoading: patientsLoading } = useQuery({
     queryKey: ["patients"],
     queryFn: async () => {
@@ -56,6 +62,7 @@ export function PatientBilling() {
     },
   });
 
+  // Fetch billings
   const { data: billings, isLoading: billingsLoading } = useQuery({
     queryKey: ["billings"],
     queryFn: async () => {
@@ -76,6 +83,7 @@ export function PatientBilling() {
     },
   });
 
+  // Create billing mutation
   const createBilling = useMutation({
     mutationFn: async (data: any) => {
       const invoiceNumber = `INV-${Date.now()}`;
@@ -123,13 +131,28 @@ export function PatientBilling() {
     createBilling.mutate(data);
   };
 
-  const opd = "OPD";
-  const ipd = "IPD";
-  const emergency = "Emergency";
+  // Handle patient selection
+  const handlePatientChange = (patientId: string) => {
+    const patient = patients?.find(p => p.id === patientId);
+    if (patient) {
+      setSelectedPatient(patientId);
+      setSelectedPatientType(patient.patient_type);
+      form.setValue("patient_id", patientId);
+    }
+  };
 
-  const opdBillings = billings?.filter(billing => billing.patients?.patient_type === opd);
-  const ipdBillings = billings?.filter(billing => billing.patients?.patient_type === ipd);
-  const emergencyBillings = billings?.filter(billing => billing.patients?.patient_type === emergency);
+  // Filter patients by search term and type
+  const filteredPatients = patients?.filter(patient => {
+    const searchMatch = searchTerm 
+      ? `${patient.first_name} ${patient.last_name}`.toLowerCase().includes(searchTerm.toLowerCase())
+      : true;
+    return searchMatch;
+  });
+
+  // Filter billings by patient type
+  const opdBillings = billings?.filter(billing => billing.patients?.patient_type === "OPD");
+  const ipdBillings = billings?.filter(billing => billing.patients?.patient_type === "IPD");
+  const emergencyBillings = billings?.filter(billing => billing.patients?.patient_type === "Emergency");
 
   const getPaymentStatusColor = (status: string) => {
     switch (status) {
@@ -144,6 +167,17 @@ export function PatientBilling() {
     }
   };
 
+  const getPatientTypeColor = (type: string) => {
+    switch (type) {
+      case "IPD":
+        return 'bg-blue-100 text-blue-800 border-blue-300';
+      case "Emergency":
+        return 'bg-red-100 text-red-800 border-red-300';
+      default:
+        return 'bg-green-100 text-green-800 border-green-300';
+    }
+  };
+
   const renderBillingsTable = (billingsData: any[]) => {
     return (
       <Table>
@@ -151,7 +185,6 @@ export function PatientBilling() {
           <TableRow>
             <TableHead>Invoice #</TableHead>
             <TableHead>Patient</TableHead>
-            <TableHead>Patient Type</TableHead>
             <TableHead>Issue Date</TableHead>
             <TableHead>Due Date</TableHead>
             <TableHead>Amount</TableHead>
@@ -165,17 +198,6 @@ export function PatientBilling() {
               <TableCell className="font-medium">{billing.invoice_number}</TableCell>
               <TableCell>
                 {billing.patients?.first_name} {billing.patients?.last_name}
-              </TableCell>
-              <TableCell>
-                <Badge variant="outline" className={
-                  billing.patients?.patient_type === ipd 
-                    ? 'bg-blue-100 text-blue-800 border-blue-300' 
-                    : billing.patients?.patient_type === emergency
-                    ? 'bg-red-100 text-red-800 border-red-300'
-                    : 'bg-green-100 text-green-800 border-green-300'
-                }>
-                  {billing.patients?.patient_type || "OPD"}
-                </Badge>
               </TableCell>
               <TableCell>
                 {billing.issue_date && format(new Date(billing.issue_date), "MMM d, yyyy")}
@@ -204,61 +226,54 @@ export function PatientBilling() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
+        <div className="relative w-full sm:w-72">
+          <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input 
+            placeholder="Search billings..." 
+            className="pl-8"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
         <Button onClick={() => setIsAddDialogOpen(true)}>New Billing</Button>
       </div>
 
       <Card>
-        <div className="p-1">
-          <div className="tabs tabs-boxed">
-            <div className="tabs" role="tablist">
-              <Button
-                variant="ghost"
-                data-tab="opd"
-                role="tab"
-                className="mr-2"
-              >
-                OPD
-              </Button>
-              <Button
-                variant="ghost"
-                data-tab="ipd"
-                role="tab"
-                className="mr-2"
-              >
-                IPD
-              </Button>
-              <Button
-                variant="ghost"
-                data-tab="emergency"
-                role="tab"
-              >
-                Emergency
-              </Button>
-            </div>
-          </div>
-
-          <div className="mt-4" data-active-content>
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <TabsList className="w-full grid grid-cols-3">
+            <TabsTrigger value="opd">OPD</TabsTrigger>
+            <TabsTrigger value="ipd">IPD</TabsTrigger>
+            <TabsTrigger value="emergency">Emergency</TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="opd" className="p-4">
+            <h3 className="text-lg font-semibold mb-4">OPD Billings</h3>
             {billingsLoading ? (
               <div className="p-8 text-center">Loading billings...</div>
             ) : (
-              <div className="space-y-6">
-                <div data-tab-content="opd">
-                  <h3 className="text-lg font-semibold mb-4">OPD Billings</h3>
-                  {renderBillingsTable(opdBillings || [])}
-                </div>
-                <div data-tab-content="ipd">
-                  <h3 className="text-lg font-semibold mb-4">IPD Billings</h3>
-                  {renderBillingsTable(ipdBillings || [])}
-                </div>
-                <div data-tab-content="emergency">
-                  <h3 className="text-lg font-semibold mb-4">Emergency Billings</h3>
-                  {renderBillingsTable(emergencyBillings || [])}
-                </div>
-              </div>
+              renderBillingsTable(opdBillings || [])
             )}
-          </div>
-        </div>
+          </TabsContent>
+          
+          <TabsContent value="ipd" className="p-4">
+            <h3 className="text-lg font-semibold mb-4">IPD Billings</h3>
+            {billingsLoading ? (
+              <div className="p-8 text-center">Loading billings...</div>
+            ) : (
+              renderBillingsTable(ipdBillings || [])
+            )}
+          </TabsContent>
+          
+          <TabsContent value="emergency" className="p-4">
+            <h3 className="text-lg font-semibold mb-4">Emergency Billings</h3>
+            {billingsLoading ? (
+              <div className="p-8 text-center">Loading billings...</div>
+            ) : (
+              renderBillingsTable(emergencyBillings || [])
+            )}
+          </TabsContent>
+        </Tabs>
       </Card>
 
       {/* Add Billing Dialog */}
@@ -277,10 +292,7 @@ export function PatientBilling() {
                     <FormLabel>Patient</FormLabel>
                     <Select
                       value={field.value}
-                      onValueChange={(value) => {
-                        field.onChange(value);
-                        setSelectedPatient(value);
-                      }}
+                      onValueChange={handlePatientChange}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -288,7 +300,7 @@ export function PatientBilling() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {patients?.map(patient => (
+                        {filteredPatients?.map(patient => (
                           <SelectItem key={patient.id} value={patient.id}>
                             {patient.first_name} {patient.last_name} ({patient.patient_type})
                           </SelectItem>
@@ -299,6 +311,15 @@ export function PatientBilling() {
                   </FormItem>
                 )}
               />
+
+              {selectedPatient && (
+                <div className="flex items-center gap-2">
+                  <span>Patient Type:</span>
+                  <Badge variant="outline" className={getPatientTypeColor(selectedPatientType)}>
+                    {selectedPatientType}
+                  </Badge>
+                </div>
+              )}
 
               <FormField
                 control={form.control}

@@ -24,7 +24,8 @@ import {
   Users,
   UserRound,
   Send,
-  Filter
+  Filter,
+  Loader2
 } from "lucide-react";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
@@ -45,6 +46,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useAuth } from "@/contexts/AuthContext";
 
 type Staff = {
   id: string;
@@ -68,17 +70,8 @@ type Message = {
   recipient_name?: string;
 };
 
-type SupportTicket = {
-  id: string;
-  user_id: string;
-  subject: string;
-  content: string;
-  status: string;
-  created_at: string;
-  updated_at: string;
-};
-
 export default function MessagesPage() {
+  const { user } = useAuth();
   const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
   const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
   const [activeTab, setActiveTab] = useState("inbox");
@@ -86,11 +79,34 @@ export default function MessagesPage() {
   const [departmentFilter, setDepartmentFilter] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
-  const currentUserId = "current-user";
+  // Get current staff user info
+  const { data: currentStaff, isLoading: staffLoading } = useQuery({
+    queryKey: ["current-staff", user?.id],
+    queryFn: async () => {
+      if (!user) return null;
+      
+      const { data, error } = await supabase
+        .from("staff")
+        .select("*")
+        .eq("user_id", user.id)
+        .single();
+        
+      if (error) {
+        console.error("Error fetching current staff:", error);
+        return null;
+      }
+      
+      return data as Staff;
+    },
+    enabled: !!user,
+  });
+  
+  const currentUserId = currentStaff?.id || "current-user";
 
-  const { data: staff } = useQuery({
+  const { data: staff, isLoading: contactsLoading } = useQuery({
     queryKey: ["staff"],
     queryFn: async () => {
+      // Get all staff including doctors
       const { data, error } = await supabase
         .from("staff")
         .select("*")
@@ -126,6 +142,10 @@ export default function MessagesPage() {
   const { data: messages, isLoading } = useQuery({
     queryKey: ["messages", activeTab, currentUserId],
     queryFn: async () => {
+      if (!currentUserId || currentUserId === "current-user") {
+        return [];
+      }
+      
       let query = supabase
         .from("messages")
         .select("*, sender:sender_id(name), recipient:recipient_id(name)");
@@ -151,6 +171,7 @@ export default function MessagesPage() {
         recipient_name: message.recipient?.name || "Unknown"
       })) as Message[];
     },
+    enabled: !!currentUserId && currentUserId !== "current-user",
   });
 
   const markAsRead = useMutation({
@@ -172,6 +193,11 @@ export default function MessagesPage() {
 
   const sendMessage = useMutation({
     mutationFn: async (data: any) => {
+      if (!currentUserId || currentUserId === "current-user") {
+        toast.error("You need to be logged in as staff to send messages");
+        throw new Error("Not logged in as staff");
+      }
+      
       const { error } = await supabase
         .from("messages")
         .insert({
@@ -225,10 +251,44 @@ export default function MessagesPage() {
   };
 
   const filteredStaff = staff?.filter((person) => {
+    // Exclude current user from contact list
+    if (person.id === currentUserId) return false;
+    
     const nameMatch = person.name.toLowerCase().includes(searchTerm.toLowerCase());
     const departmentMatch = !departmentFilter || person.department === departmentFilter;
     return nameMatch && departmentMatch;
   });
+
+  if (staffLoading) {
+    return (
+      <AppLayout>
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      </AppLayout>
+    );
+  }
+
+  if (!currentStaff && !staffLoading) {
+    return (
+      <AppLayout>
+        <PageHeader
+          title="Messages"
+          subtitle="Staff communications and inbox"
+        />
+        <div className="flex flex-col items-center justify-center h-64 text-center p-4">
+          <AlertCircle className="h-12 w-12 text-amber-500 mb-4" />
+          <h3 className="text-xl font-semibold mb-2">Staff Account Required</h3>
+          <p className="text-muted-foreground mb-4">
+            You need to be logged in with a staff account to access the messaging system.
+          </p>
+          <Button asChild>
+            <a href="/settings">Go to Settings</a>
+          </Button>
+        </div>
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout>
@@ -272,7 +332,11 @@ export default function MessagesPage() {
               </div>
               
               <div className="border rounded-md h-[calc(100vh-300px)] overflow-auto">
-                {filteredStaff && filteredStaff.length > 0 ? (
+                {contactsLoading ? (
+                  <div className="flex items-center justify-center h-full">
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                  </div>
+                ) : filteredStaff && filteredStaff.length > 0 ? (
                   <div className="space-y-1 p-2">
                     {filteredStaff.map((staffMember) => (
                       <div
@@ -306,7 +370,7 @@ export default function MessagesPage() {
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
               <TabsList>
                 <TabsTrigger value="inbox" className="flex items-center">
-                  <Users className="h-4 w-4 mr-2" />
+                  <Inbox className="h-4 w-4 mr-2" />
                   Inbox
                 </TabsTrigger>
                 <TabsTrigger value="sent">Sent</TabsTrigger>
@@ -324,7 +388,9 @@ export default function MessagesPage() {
                 <div className="grid grid-cols-1 md:grid-cols-3 h-[calc(100vh-250px)]">
                   <div className="border-r overflow-auto">
                     {isLoading ? (
-                      <div className="p-4">Loading messages...</div>
+                      <div className="flex items-center justify-center h-32">
+                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                      </div>
                     ) : messages && messages.length > 0 ? (
                       <div>
                         {messages.map((message) => (
@@ -409,7 +475,9 @@ export default function MessagesPage() {
                 <div className="grid grid-cols-1 md:grid-cols-3 h-[calc(100vh-250px)]">
                   <div className="border-r overflow-auto">
                     {isLoading ? (
-                      <div className="p-4">Loading messages...</div>
+                      <div className="flex items-center justify-center h-32">
+                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                      </div>
                     ) : messages && messages.length > 0 ? (
                       <div>
                         {messages.map((message) => (
@@ -506,14 +574,17 @@ export default function MessagesPage() {
                           name="recipient_id"
                           render={({ field }) => (
                             <FormItem className="flex-1">
-                              <Select onValueChange={field.onChange} value={field.value || undefined}>
+                              <Select 
+                                onValueChange={field.onChange} 
+                                value={field.value || undefined}
+                              >
                                 <FormControl>
                                   <SelectTrigger className="flex-1">
                                     <SelectValue placeholder="Select recipient" />
                                   </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
-                                  {staff?.map((staffMember) => (
+                                  {filteredStaff?.map((staffMember) => (
                                     <SelectItem key={staffMember.id} value={staffMember.id}>
                                       {staffMember.name} ({staffMember.department})
                                     </SelectItem>
