@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -20,8 +21,7 @@ import {
   DialogFooter
 } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -34,18 +34,19 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+// Update the Staff interface to match the actual database structure
 interface Staff {
   id: string;
   name: string;
   email: string;
   department: string;
   designation: string;
-  date_of_birth: string | null;
-  gender: string | null;
-  address: string | null;
-  phone_number: string | null;
-  hire_date: string | null;
-  salary: number | null;
+  joining_date: string;
+  phone: string | null;
+  status: string;
+  user_id: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export default function StaffPage() {
@@ -60,12 +61,8 @@ export default function StaffPage() {
       email: "",
       department: "",
       designation: "",
-      date_of_birth: null,
-      gender: "",
-      address: "",
-      phone_number: "",
-      hire_date: null,
-      salary: 0,
+      phone: "",
+      joining_date: null as Date | null,
     },
   });
 
@@ -113,12 +110,9 @@ export default function StaffPage() {
           email: data.email,
           department: data.department,
           designation: data.designation,
-          date_of_birth: data.date_of_birth,
-          gender: data.gender,
-          address: data.address,
-          phone_number: data.phone_number,
-          hire_date: data.hire_date,
-          salary: data.salary,
+          phone: data.phone,
+          joining_date: data.joining_date,
+          status: 'active',
         });
       
       if (error) {
@@ -189,7 +183,7 @@ export default function StaffPage() {
                 </SelectContent>
               </Select>
               <Button variant="outline" size="icon" onClick={() => refetch()}>
-                <Filter className="h-4 w-4 mr-2" />
+                <Filter className="h-4 w-4" />
               </Button>
             </div>
 
@@ -204,7 +198,7 @@ export default function StaffPage() {
                     <TableHead>Department</TableHead>
                     <TableHead>Designation</TableHead>
                     <TableHead>Phone Number</TableHead>
-                    <TableHead>Salary</TableHead>
+                    <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -214,8 +208,12 @@ export default function StaffPage() {
                       <TableCell>{person.email}</TableCell>
                       <TableCell>{person.department}</TableCell>
                       <TableCell>{person.designation}</TableCell>
-                      <TableCell>{person.phone_number || "—"}</TableCell>
-                      <TableCell>₹{person.salary || 0}</TableCell>
+                      <TableCell>{person.phone || "—"}</TableCell>
+                      <TableCell>
+                        <Badge variant={person.status === 'active' ? 'default' : 'secondary'}>
+                          {person.status}
+                        </Badge>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -306,10 +304,10 @@ export default function StaffPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
-                  name="date_of_birth"
+                  name="joining_date"
                   render={({ field }) => (
                     <FormItem className="flex flex-col">
-                      <FormLabel>Date of Birth</FormLabel>
+                      <FormLabel>Joining Date</FormLabel>
                       <Popover>
                         <PopoverTrigger asChild>
                           <FormControl>
@@ -334,9 +332,6 @@ export default function StaffPage() {
                             mode="single"
                             selected={field.value}
                             onSelect={field.onChange}
-                            disabled={(date) =>
-                              date > new Date()
-                            }
                             initialFocus
                           />
                         </PopoverContent>
@@ -347,46 +342,7 @@ export default function StaffPage() {
                 />
                 <FormField
                   control={form.control}
-                  name="gender"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Gender</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select gender" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="male">Male</SelectItem>
-                          <SelectItem value="female">Female</SelectItem>
-                          <SelectItem value="other">Other</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              <FormField
-                control={form.control}
-                name="address"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Address</FormLabel>
-                    <FormControl>
-                      <Textarea placeholder="Staff address" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="phone_number"
+                  name="phone"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Phone Number</FormLabel>
@@ -397,59 +353,7 @@ export default function StaffPage() {
                     </FormItem>
                   )}
                 />
-                <FormField
-                  control={form.control}
-                  name="hire_date"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                      <FormLabel>Hire Date</FormLabel>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button
-                              variant={"outline"}
-                              className={cn(
-                                "w-full pl-3 text-left font-normal",
-                                !field.value && "text-muted-foreground"
-                              )}
-                            >
-                              {field.value ? (
-                                format(field.value, "PPP")
-                              ) : (
-                                <span>Pick a date</span>
-                              )}
-                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                          <Calendar
-                            mode="single"
-                            selected={field.value}
-                            onSelect={field.onChange}
-                            initialFocus
-                          />
-                        </PopoverContent>
-                      </Popover>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
               </div>
-
-              <FormField
-                control={form.control}
-                name="salary"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Salary</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Staff salary" type="number" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
 
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
@@ -466,3 +370,4 @@ export default function StaffPage() {
     </AppLayout>
   );
 }
+
