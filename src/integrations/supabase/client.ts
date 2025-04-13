@@ -62,6 +62,47 @@ export interface CustomDatabase extends Database {
           }
         ];
       };
+      pharmacy_inventory_requests: {
+        Row: {
+          id: string;
+          item_id: string;
+          quantity_requested: number;
+          status: string;
+          notes: string | null;
+          request_date: string;
+          approved_date: string | null;
+          fulfilled_date: string | null;
+        };
+        Insert: {
+          id?: string;
+          item_id: string;
+          quantity_requested: number;
+          notes?: string | null;
+          status?: string;
+          request_date?: string;
+          approved_date?: string | null;
+          fulfilled_date?: string | null;
+        };
+        Update: {
+          id?: string;
+          item_id?: string;
+          quantity_requested?: number;
+          notes?: string | null;
+          status?: string;
+          request_date?: string;
+          approved_date?: string | null;
+          fulfilled_date?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "pharmacy_inventory_requests_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "inventory_items";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
       messages: {
         Row: {
           id: string;
@@ -203,6 +244,30 @@ export interface CustomDatabase extends Database {
         Relationships: [];
       };
     };
+    Functions: {
+      get_pharmacy_inventory_requests: {
+        Args: Record<string, never>;
+        Returns: {
+          id: string;
+          item_id: string;
+          item_name: string;
+          quantity_requested: number;
+          status: string;
+          notes: string | null;
+          request_date: string;
+          approved_date: string | null;
+          fulfilled_date: string | null;
+        }[];
+      };
+      create_inventory_request: {
+        Args: {
+          p_item_id: string;
+          p_quantity: number;
+          p_notes: string | null;
+        };
+        Returns: boolean;
+      };
+    };
   };
 }
 
@@ -218,6 +283,7 @@ supabase.channel('realtime-tables')
   .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {})
   .on('postgres_changes', { event: '*', schema: 'public', table: 'support_tickets' }, () => {})
   .on('postgres_changes', { event: '*', schema: 'public', table: 'support_ticket_messages' }, () => {})
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'pharmacy_inventory_requests' }, () => {})
   .subscribe();
 
 // Import the supabase client like this:
