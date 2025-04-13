@@ -1,589 +1,728 @@
+
+import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { useForm } from "react-hook-form";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
-import { Switch } from "@/components/ui/switch";
-import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { supabase } from "@/integrations/supabase/client";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-
-type UserSettings = {
-  id: string;
-  user_id: string;
-  notification_preferences: {
-    email: boolean;
-    app: boolean;
-    sms: boolean;
-  };
-  theme: string;
-  language: string;
-  created_at: string | null;
-  updated_at: string | null;
-};
+import { useAuth } from "@/contexts/AuthContext";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Loader2 } from "lucide-react";
+import { useQueryClient, useMutation, useQuery } from "@tanstack/react-query";
 
 function SettingsPage() {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("profile");
-
-  const { data: settings, isLoading } = useQuery({
-    queryKey: ["settings", user?.id],
+  const queryClient = useQueryClient();
+  
+  // Form setup for profile settings
+  const profileForm = useForm({
+    defaultValues: {
+      name: "",
+      role: "",
+    },
+  });
+  
+  // Form setup for notification settings
+  const notificationsForm = useForm({
+    defaultValues: {
+      email_notifications: false,
+      app_notifications: true,
+      sms_notifications: false,
+    },
+  });
+  
+  // Form setup for appearance settings
+  const appearanceForm = useForm({
+    defaultValues: {
+      theme: "system",
+      language: "en",
+    },
+  });
+  
+  // Form setup for security settings
+  const securityForm = useForm({
+    defaultValues: {
+      current_password: "",
+      new_password: "",
+      confirm_password: "",
+    },
+  });
+  
+  // Fetch user profile data
+  const { data: profileData, isLoading: profileLoading } = useQuery({
+    queryKey: ["user-profile", user?.id],
     queryFn: async () => {
-      if (!user) return null;
-
-      const { data, error } = await supabase
+      if (!user?.id) return null;
+      
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", user.id)
+        .single();
+        
+      if (profileError && profileError.code !== 'PGRST116') {
+        throw profileError;
+      }
+      
+      // If no profile exists, create one
+      if (!profile) {
+        const { data: newProfile, error: createError } = await supabase
+          .from("profiles")
+          .insert([{ id: user.id, first_name: "", last_name: "" }])
+          .select()
+          .single();
+          
+        if (createError) throw createError;
+        return newProfile;
+      }
+      
+      return profile;
+    },
+    enabled: !!user?.id,
+  });
+  
+  // Fetch user settings
+  const { data: settingsData, isLoading: settingsLoading } = useQuery({
+    queryKey: ["user-settings", user?.id],
+    queryFn: async () => {
+      if (!user?.id) return null;
+      
+      const { data: settings, error: settingsError } = await supabase
         .from("settings")
         .select("*")
         .eq("user_id", user.id)
-        .single();
-
-      if (error) {
-        if (error.code === "PGRST116") {
-          const defaultSettings = {
-            user_id: user.id,
-            notification_preferences: {
-              email: true,
-              app: true,
-              sms: false,
-            },
-            theme: "system",
-            language: "en",
-          };
-
-          const { data: newSettings, error: insertError } = await supabase
-            .from("settings")
-            .insert(defaultSettings)
-            .select()
-            .single();
-
-          if (insertError) {
-            toast.error("Failed to create user settings");
-            throw insertError;
-          }
-
-          return newSettings;
-        }
-
-        toast.error("Failed to fetch user settings");
-        throw error;
+        .maybeSingle();
+        
+      if (settingsError) {
+        throw settingsError;
       }
-
-      return data as UserSettings;
+      
+      // If no settings exist, create default settings
+      if (!settings) {
+        const defaultSettings = {
+          user_id: user.id,
+          notification_preferences: {
+            email: false,
+            app: true,
+            sms: false
+          },
+          theme: "system",
+          language: "en"
+        };
+        
+        const { data: newSettings, error: createError } = await supabase
+          .from("settings")
+          .insert([defaultSettings])
+          .select()
+          .single();
+          
+        if (createError) throw createError;
+        return newSettings;
+      }
+      
+      return settings;
     },
-    enabled: !!user,
+    enabled: !!user?.id,
   });
 
-  const updateSettings = useMutation({
-    mutationFn: async (updatedSettings: Partial<UserSettings>) => {
-      if (!user) throw new Error("User not authenticated");
+  // Fetch staff info if user has staff account
+  const { data: staffData, isLoading: staffLoading } = useQuery({
+    queryKey: ["user-staff", user?.id],
+    queryFn: async () => {
+      if (!user?.id) return null;
       
-      const { error } = await supabase
-        .from("settings")
-        .update(updatedSettings)
-        .eq("user_id", user.id);
-      
-      if (error) {
-        toast.error("Failed to update settings");
+      const { data, error } = await supabase
+        .from("staff")
+        .select("*")
+        .eq("user_id", user.id)
+        .maybeSingle();
+        
+      if (error && error.code !== 'PGRST116') {
         throw error;
       }
+      
+      return data;
+    },
+    enabled: !!user?.id,
+  });
+  
+  // Update profile form when data is loaded
+  useEffect(() => {
+    if (profileData) {
+      const fullName = [profileData.first_name, profileData.last_name]
+        .filter(Boolean)
+        .join(" ");
+        
+      profileForm.setValue("name", fullName);
+      
+      // If staff data is available, set role
+      if (staffData) {
+        profileForm.setValue("role", staffData.designation);
+      }
+    }
+  }, [profileData, staffData, profileForm]);
+  
+  // Update notification settings form when data is loaded
+  useEffect(() => {
+    if (settingsData?.notification_preferences) {
+      const prefs = settingsData.notification_preferences;
+      
+      notificationsForm.setValue("email_notifications", !!prefs.email);
+      notificationsForm.setValue("app_notifications", !!prefs.app);
+      notificationsForm.setValue("sms_notifications", !!prefs.sms);
+    }
+  }, [settingsData, notificationsForm]);
+  
+  // Update appearance form when data is loaded
+  useEffect(() => {
+    if (settingsData) {
+      appearanceForm.setValue("theme", settingsData.theme || "system");
+      appearanceForm.setValue("language", settingsData.language || "en");
+    }
+  }, [settingsData, appearanceForm]);
+  
+  // Mutation for updating profile
+  const updateProfileMutation = useMutation({
+    mutationFn: async (data: any) => {
+      if (!user?.id) throw new Error("User not authenticated");
+      
+      // Split name into first and last name
+      const nameParts = data.name.trim().split(" ");
+      const firstName = nameParts[0] || "";
+      const lastName = nameParts.slice(1).join(" ") || "";
+      
+      const { error } = await supabase
+        .from("profiles")
+        .update({
+          first_name: firstName,
+          last_name: lastName,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", user.id);
+        
+      if (error) throw error;
       
       return true;
     },
     onSuccess: () => {
-      toast.success("Settings updated successfully");
-      queryClient.invalidateQueries({ queryKey: ["settings", user?.id] });
+      toast.success("Profile updated successfully");
+      queryClient.invalidateQueries({ queryKey: ["user-profile", user?.id] });
     },
     onError: (error) => {
-      console.error("Error updating settings:", error);
-      toast.error("Failed to update settings");
+      toast.error("Failed to update profile");
+      console.error("Profile update error:", error);
     },
   });
 
-  const profileForm = useForm({
-    defaultValues: {
-      name: user?.name || "",
-      email: user?.email || "",
+  // Mutation for updating notification preferences
+  const updateNotificationsMutation = useMutation({
+    mutationFn: async (data: any) => {
+      if (!user?.id) throw new Error("User not authenticated");
+      
+      const notificationPrefs = {
+        email: data.email_notifications,
+        app: data.app_notifications,
+        sms: data.sms_notifications,
+      };
+      
+      const { error } = await supabase
+        .from("settings")
+        .update({
+          notification_preferences: notificationPrefs,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("user_id", user.id);
+        
+      if (error) throw error;
+      
+      return true;
+    },
+    onSuccess: () => {
+      toast.success("Notification preferences updated");
+      queryClient.invalidateQueries({ queryKey: ["user-settings", user?.id] });
+    },
+    onError: (error) => {
+      toast.error("Failed to update notification preferences");
+      console.error("Notifications update error:", error);
     },
   });
 
-  const notificationForm = useForm({
-    defaultValues: {
-      email: settings?.notification_preferences?.email ?? true,
-      app: settings?.notification_preferences?.app ?? true,
-      sms: settings?.notification_preferences?.sms ?? false,
+  // Mutation for updating appearance settings
+  const updateAppearanceMutation = useMutation({
+    mutationFn: async (data: any) => {
+      if (!user?.id) throw new Error("User not authenticated");
+      
+      const { error } = await supabase
+        .from("settings")
+        .update({
+          theme: data.theme,
+          language: data.language,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("user_id", user.id);
+        
+      if (error) throw error;
+      
+      return true;
+    },
+    onSuccess: () => {
+      toast.success("Appearance settings updated");
+      queryClient.invalidateQueries({ queryKey: ["user-settings", user?.id] });
+    },
+    onError: (error) => {
+      toast.error("Failed to update appearance settings");
+      console.error("Appearance update error:", error);
     },
   });
 
-  const appearanceForm = useForm({
-    defaultValues: {
-      theme: settings?.theme || "system",
-      language: settings?.language || "en",
-    },
-  });
-
-  useEffect(() => {
-    if (settings) {
-      notificationForm.reset({
-        email: settings.notification_preferences?.email ?? true,
-        app: settings.notification_preferences?.app ?? true,
-        sms: settings.notification_preferences?.sms ?? false,
+  // Mutation for updating password
+  const updatePasswordMutation = useMutation({
+    mutationFn: async (data: any) => {
+      if (!user?.id) throw new Error("User not authenticated");
+      
+      if (data.new_password !== data.confirm_password) {
+        throw new Error("Passwords do not match");
+      }
+      
+      const { error } = await supabase.auth.updateUser({
+        password: data.new_password
       });
       
-      appearanceForm.reset({
-        theme: settings.theme || "system",
-        language: settings.language || "en",
-      });
-    }
-  }, [settings]);
-
-  const onSubmitNotifications = async (values: any) => {
-    await updateSettings.mutateAsync({
-      notification_preferences: {
-        email: values.email,
-        app: values.app,
-        sms: values.sms,
-      },
-    });
+      if (error) throw error;
+      
+      return true;
+    },
+    onSuccess: () => {
+      toast.success("Password updated successfully");
+      securityForm.reset();
+    },
+    onError: (error) => {
+      toast.error(`Failed to update password: ${error.message}`);
+      console.error("Password update error:", error);
+    },
+  });
+  
+  // Handle profile form submission
+  const handleProfileSubmit = (data: any) => {
+    updateProfileMutation.mutate(data);
   };
-
-  const onSubmitAppearance = async (values: any) => {
-    await updateSettings.mutateAsync({
-      theme: values.theme,
-      language: values.language,
-    });
+  
+  // Handle notifications form submission
+  const handleNotificationsSubmit = (data: any) => {
+    updateNotificationsMutation.mutate(data);
   };
-
+  
+  // Handle appearance form submission
+  const handleAppearanceSubmit = (data: any) => {
+    updateAppearanceMutation.mutate(data);
+  };
+  
+  // Handle security form submission
+  const handleSecuritySubmit = (data: any) => {
+    updatePasswordMutation.mutate(data);
+  };
+  
+  const isLoading = profileLoading || settingsLoading || staffLoading;
+  
   return (
     <AppLayout>
-      <PageHeader title="Settings" subtitle="Customize your application preferences" />
+      <PageHeader
+        title="Settings"
+        subtitle="Customize your application preferences"
+      />
       
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <div className="flex justify-between items-center mb-6">
-          <TabsList>
+      <div className="space-y-6">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="profile">Profile</TabsTrigger>
             <TabsTrigger value="notifications">Notifications</TabsTrigger>
             <TabsTrigger value="appearance">Appearance</TabsTrigger>
             <TabsTrigger value="security">Security</TabsTrigger>
           </TabsList>
-        </div>
-        
-        <TabsContent value="profile" className="mt-0 pt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Profile Information</CardTitle>
-              <CardDescription>
-                Update your profile information
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Form {...profileForm}>
-                <form className="space-y-4">
-                  <FormField
-                    control={profileForm.control}
-                    name="name"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Name</FormLabel>
-                        <FormControl>
-                          <Input {...field} />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
-                  
-                  <FormField
-                    control={profileForm.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Email</FormLabel>
-                        <FormControl>
-                          <Input {...field} disabled />
-                        </FormControl>
-                        <FormDescription>
-                          Email cannot be changed
-                        </FormDescription>
-                      </FormItem>
-                    )}
-                  />
-                  
-                  <div>
-                    <h3 className="text-lg font-medium mb-2">Role</h3>
-                    <p className="text-muted-foreground capitalize">{user?.role || "User"}</p>
+          
+          {/* Profile Settings */}
+          <TabsContent value="profile">
+            <Card>
+              <CardHeader>
+                <CardTitle>Profile Information</CardTitle>
+                <CardDescription>Update your profile information</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {isLoading ? (
+                  <div className="flex justify-center py-6">
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
                   </div>
-                </form>
-              </Form>
-            </CardContent>
-            <CardFooter className="flex justify-end">
-              <Button disabled>
-                Update Profile
-              </Button>
-            </CardFooter>
-          </Card>
-        </TabsContent>
-        
-        <TabsContent value="notifications" className="mt-0 pt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Notification Settings</CardTitle>
-              <CardDescription>
-                Manage how you receive notifications
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {isLoading ? (
-                <div>Loading settings...</div>
-              ) : (
-                <Form {...notificationForm}>
-                  <form onSubmit={notificationForm.handleSubmit(onSubmitNotifications)} className="space-y-6">
-                    <h3 className="text-lg font-medium">Notification Channels</h3>
-                    
-                    <FormField
-                      control={notificationForm.control}
-                      name="email"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                          <div className="space-y-0.5">
-                            <FormLabel className="text-base">Email Notifications</FormLabel>
-                            <FormDescription>
-                              Receive notifications via email
-                            </FormDescription>
-                          </div>
-                          <FormControl>
-                            <Switch
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
-                            />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
-                    
-                    <FormField
-                      control={notificationForm.control}
-                      name="app"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                          <div className="space-y-0.5">
-                            <FormLabel className="text-base">App Notifications</FormLabel>
-                            <FormDescription>
-                              Receive in-app notifications
-                            </FormDescription>
-                          </div>
-                          <FormControl>
-                            <Switch
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
-                            />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
-                    
-                    <FormField
-                      control={notificationForm.control}
-                      name="sms"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                          <div className="space-y-0.5">
-                            <FormLabel className="text-base">SMS Notifications</FormLabel>
-                            <FormDescription>
-                              Receive notifications via SMS
-                            </FormDescription>
-                          </div>
-                          <FormControl>
-                            <Switch
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
-                            />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
-                    
-                    <Separator />
-                    
-                    <h3 className="text-lg font-medium">Notification Types</h3>
-                    <p className="text-muted-foreground mb-4">
-                      Control which types of notifications you receive
-                    </p>
-                    
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between rounded-lg border p-4">
-                        <div className="space-y-0.5">
-                          <h4 className="text-base font-medium">Appointment Reminders</h4>
-                          <p className="text-sm text-muted-foreground">
-                            Notifications about upcoming appointments
-                          </p>
-                        </div>
-                        <Switch checked={true} disabled />
-                      </div>
+                ) : (
+                  <Form {...profileForm}>
+                    <form onSubmit={profileForm.handleSubmit(handleProfileSubmit)} className="space-y-4">
+                      <FormField
+                        control={profileForm.control}
+                        name="name"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Name</FormLabel>
+                            <FormControl>
+                              <Input placeholder="Your name" {...field} />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
                       
-                      <div className="flex items-center justify-between rounded-lg border p-4">
-                        <div className="space-y-0.5">
-                          <h4 className="text-base font-medium">System Updates</h4>
-                          <p className="text-sm text-muted-foreground">
-                            Important system updates and announcements
-                          </p>
-                        </div>
-                        <Switch checked={true} disabled />
-                      </div>
-                    </div>
-                    
-                    <div className="flex justify-end">
-                      <Button type="submit" disabled={updateSettings.isPending}>
-                        {updateSettings.isPending ? "Saving..." : "Save Changes"}
+                      <FormField
+                        control={profileForm.control}
+                        name="role"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Role</FormLabel>
+                            <div className="flex items-center space-x-2">
+                              {staffData ? (
+                                <>
+                                  <Input 
+                                    value={field.value} 
+                                    disabled 
+                                    placeholder="Your role in the organization" 
+                                  />
+                                  <Badge className="ml-2 bg-green-500/10 text-green-500">
+                                    Staff
+                                  </Badge>
+                                </>
+                              ) : (
+                                <>
+                                  <Input 
+                                    value="Patient" 
+                                    disabled 
+                                    placeholder="Patient" 
+                                  />
+                                  <Badge className="ml-2 bg-blue-500/10 text-blue-500">
+                                    Patient
+                                  </Badge>
+                                </>
+                              )}
+                            </div>
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <FormField
+                        control={profileForm.control}
+                        name="email"
+                        render={() => (
+                          <FormItem>
+                            <FormLabel>Email</FormLabel>
+                            <FormControl>
+                              <Input 
+                                value={user?.email || ''} 
+                                disabled 
+                                placeholder="Email cannot be changed" 
+                              />
+                            </FormControl>
+                            <FormDescription className="text-xs">
+                              Email cannot be changed
+                            </FormDescription>
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <Button 
+                        type="submit" 
+                        className="mt-4"
+                        disabled={updateProfileMutation.isPending}
+                      >
+                        {updateProfileMutation.isPending ? (
+                          <>
+                            Updating Profile <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                          </>
+                        ) : (
+                          "Update Profile"
+                        )}
                       </Button>
-                    </div>
-                  </form>
-                </Form>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-        
-        <TabsContent value="appearance" className="mt-0 pt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Appearance Settings</CardTitle>
-              <CardDescription>
-                Customize the look and feel of the application
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {isLoading ? (
-                <div>Loading settings...</div>
-              ) : (
-                <Form {...appearanceForm}>
-                  <form onSubmit={appearanceForm.handleSubmit(onSubmitAppearance)} className="space-y-6">
-                    <FormField
-                      control={appearanceForm.control}
-                      name="theme"
-                      render={({ field }) => (
-                        <FormItem className="space-y-3">
-                          <FormLabel>Theme</FormLabel>
-                          <FormControl>
-                            <RadioGroup
-                              onValueChange={field.onChange}
-                              defaultValue={field.value}
-                              className="grid grid-cols-1 md:grid-cols-3 gap-4"
-                            >
-                              <FormItem>
-                                <FormControl>
-                                  <RadioGroupItem
-                                    value="light"
-                                    id="theme-light"
-                                    className="sr-only"
-                                  />
-                                </FormControl>
-                                <label
-                                  htmlFor="theme-light"
-                                  className={`flex flex-col items-center justify-between rounded-lg border p-4 cursor-pointer hover:border-primary ${
-                                    field.value === "light" ? "border-primary bg-primary/5" : ""
-                                  }`}
-                                >
-                                  <div className="h-16 w-16 rounded-md bg-[#FFFFFF] border flex items-center justify-center mb-2">
-                                    <div className="h-10 w-10 rounded-sm bg-primary/20"></div>
-                                  </div>
-                                  <span className="font-medium">Light</span>
-                                </label>
-                              </FormItem>
-                              <FormItem>
-                                <FormControl>
-                                  <RadioGroupItem
-                                    value="dark"
-                                    id="theme-dark"
-                                    className="sr-only"
-                                  />
-                                </FormControl>
-                                <label
-                                  htmlFor="theme-dark"
-                                  className={`flex flex-col items-center justify-between rounded-lg border p-4 cursor-pointer hover:border-primary ${
-                                    field.value === "dark" ? "border-primary bg-primary/5" : ""
-                                  }`}
-                                >
-                                  <div className="h-16 w-16 rounded-md bg-[#1F2937] flex items-center justify-center mb-2">
-                                    <div className="h-10 w-10 rounded-sm bg-primary/40"></div>
-                                  </div>
-                                  <span className="font-medium">Dark</span>
-                                </label>
-                              </FormItem>
-                              <FormItem>
-                                <FormControl>
-                                  <RadioGroupItem
-                                    value="system"
-                                    id="theme-system"
-                                    className="sr-only"
-                                  />
-                                </FormControl>
-                                <label
-                                  htmlFor="theme-system"
-                                  className={`flex flex-col items-center justify-between rounded-lg border p-4 cursor-pointer hover:border-primary ${
-                                    field.value === "system" ? "border-primary bg-primary/5" : ""
-                                  }`}
-                                >
-                                  <div className="h-16 w-16 rounded-md bg-gradient-to-br from-[#FFFFFF] to-[#1F2937] flex items-center justify-center mb-2">
-                                    <div className="h-10 w-10 rounded-sm bg-primary/30"></div>
-                                  </div>
-                                  <span className="font-medium">System</span>
-                                </label>
-                              </FormItem>
-                            </RadioGroup>
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
-                    
-                    <FormField
-                      control={appearanceForm.control}
-                      name="language"
-                      render={({ field }) => (
-                        <FormItem className="space-y-3">
-                          <FormLabel>Language</FormLabel>
-                          <FormControl>
-                            <RadioGroup
-                              onValueChange={field.onChange}
-                              defaultValue={field.value}
-                              className="grid grid-cols-1 md:grid-cols-3 gap-4"
-                            >
-                              <FormItem>
-                                <FormControl>
-                                  <RadioGroupItem
-                                    value="en"
-                                    id="lang-en"
-                                    className="sr-only"
-                                  />
-                                </FormControl>
-                                <label
-                                  htmlFor="lang-en"
-                                  className={`flex items-center justify-between rounded-lg border p-4 cursor-pointer hover:border-primary ${
-                                    field.value === "en" ? "border-primary bg-primary/5" : ""
-                                  }`}
-                                >
-                                  <span className="font-medium">English</span>
-                                </label>
-                              </FormItem>
-                              <FormItem>
-                                <FormControl>
-                                  <RadioGroupItem
-                                    value="hi"
-                                    id="lang-hi"
-                                    className="sr-only"
-                                  />
-                                </FormControl>
-                                <label
-                                  htmlFor="lang-hi"
-                                  className={`flex items-center justify-between rounded-lg border p-4 cursor-pointer hover:border-primary ${
-                                    field.value === "hi" ? "border-primary bg-primary/5" : ""
-                                  }`}
-                                >
-                                  <span className="font-medium">हिन्दी (Hindi)</span>
-                                </label>
-                              </FormItem>
-                              <FormItem>
-                                <FormControl>
-                                  <RadioGroupItem
-                                    value="es"
-                                    id="lang-es"
-                                    className="sr-only"
-                                  />
-                                </FormControl>
-                                <label
-                                  htmlFor="lang-es"
-                                  className={`flex items-center justify-between rounded-lg border p-4 cursor-pointer hover:border-primary ${
-                                    field.value === "es" ? "border-primary bg-primary/5" : ""
-                                  }`}
-                                >
-                                  <span className="font-medium">Español (Spanish)</span>
-                                </label>
-                              </FormItem>
-                            </RadioGroup>
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
-                    
-                    <div className="flex justify-end">
-                      <Button type="submit" disabled={updateSettings.isPending}>
-                        {updateSettings.isPending ? "Saving..." : "Save Changes"}
+                    </form>
+                  </Form>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+          
+          {/* Notification Settings */}
+          <TabsContent value="notifications">
+            <Card>
+              <CardHeader>
+                <CardTitle>Notification Preferences</CardTitle>
+                <CardDescription>Configure how you receive notifications</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {isLoading ? (
+                  <div className="flex justify-center py-6">
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                  </div>
+                ) : (
+                  <Form {...notificationsForm}>
+                    <form onSubmit={notificationsForm.handleSubmit(handleNotificationsSubmit)} className="space-y-4">
+                      <FormField
+                        control={notificationsForm.control}
+                        name="email_notifications"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                            <div className="space-y-0.5">
+                              <FormLabel className="text-base">
+                                Email Notifications
+                              </FormLabel>
+                              <FormDescription>
+                                Receive emails about appointments, lab results, and prescriptions
+                              </FormDescription>
+                            </div>
+                            <FormControl>
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <FormField
+                        control={notificationsForm.control}
+                        name="app_notifications"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                            <div className="space-y-0.5">
+                              <FormLabel className="text-base">
+                                In-App Notifications
+                              </FormLabel>
+                              <FormDescription>
+                                Receive notifications within the application
+                              </FormDescription>
+                            </div>
+                            <FormControl>
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <FormField
+                        control={notificationsForm.control}
+                        name="sms_notifications"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                            <div className="space-y-0.5">
+                              <FormLabel className="text-base">
+                                SMS Notifications
+                              </FormLabel>
+                              <FormDescription>
+                                Receive text messages for important updates
+                              </FormDescription>
+                            </div>
+                            <FormControl>
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <Button 
+                        type="submit" 
+                        className="mt-4"
+                        disabled={updateNotificationsMutation.isPending}
+                      >
+                        {updateNotificationsMutation.isPending ? (
+                          <>
+                            Saving Preferences <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                          </>
+                        ) : (
+                          "Save Preferences"
+                        )}
                       </Button>
-                    </div>
-                  </form>
-                </Form>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-        
-        <TabsContent value="security" className="mt-0 pt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Security Settings</CardTitle>
-              <CardDescription>
-                Manage your account security settings
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-6">
-                <div className="space-y-2">
-                  <h3 className="text-lg font-medium">Change Password</h3>
-                  <p className="text-muted-foreground">Update your account password</p>
-                </div>
-                
-                <div className="grid gap-4">
-                  <div className="space-y-1">
-                    <label className="text-sm font-medium">Current Password</label>
-                    <Input type="password" placeholder="••••••••" disabled />
+                    </form>
+                  </Form>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+          
+          {/* Appearance Settings */}
+          <TabsContent value="appearance">
+            <Card>
+              <CardHeader>
+                <CardTitle>Appearance</CardTitle>
+                <CardDescription>Customize the look and feel of the application</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {isLoading ? (
+                  <div className="flex justify-center py-6">
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-sm font-medium">New Password</label>
-                    <Input type="password" placeholder="••••••••" disabled />
+                ) : (
+                  <Form {...appearanceForm}>
+                    <form onSubmit={appearanceForm.handleSubmit(handleAppearanceSubmit)} className="space-y-4">
+                      <FormField
+                        control={appearanceForm.control}
+                        name="theme"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Theme</FormLabel>
+                            <div className="flex items-center gap-4">
+                              <ThemeToggle />
+                              <FormControl>
+                                <Select
+                                  onValueChange={field.onChange}
+                                  defaultValue={field.value}
+                                >
+                                  <SelectTrigger className="w-[180px]">
+                                    <SelectValue placeholder="Select a theme" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="light">Light</SelectItem>
+                                    <SelectItem value="dark">Dark</SelectItem>
+                                    <SelectItem value="system">System</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </FormControl>
+                            </div>
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <FormField
+                        control={appearanceForm.control}
+                        name="language"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Language</FormLabel>
+                            <FormControl>
+                              <Select
+                                onValueChange={field.onChange}
+                                defaultValue={field.value}
+                              >
+                                <SelectTrigger className="w-[180px]">
+                                  <SelectValue placeholder="Select language" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="en">English</SelectItem>
+                                  <SelectItem value="es">Spanish</SelectItem>
+                                  <SelectItem value="fr">French</SelectItem>
+                                  <SelectItem value="de">German</SelectItem>
+                                  <SelectItem value="ja">Japanese</SelectItem>
+                                  <SelectItem value="zh">Chinese</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <Button 
+                        type="submit" 
+                        className="mt-4"
+                        disabled={updateAppearanceMutation.isPending}
+                      >
+                        {updateAppearanceMutation.isPending ? (
+                          <>
+                            Saving Settings <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                          </>
+                        ) : (
+                          "Save Settings"
+                        )}
+                      </Button>
+                    </form>
+                  </Form>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+          
+          {/* Security Settings */}
+          <TabsContent value="security">
+            <Card>
+              <CardHeader>
+                <CardTitle>Security Settings</CardTitle>
+                <CardDescription>Update your password and security preferences</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {isLoading ? (
+                  <div className="flex justify-center py-6">
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-sm font-medium">Confirm New Password</label>
-                    <Input type="password" placeholder="••••••••" disabled />
-                  </div>
-                </div>
-                
-                <Separator />
-                
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <h3 className="text-lg font-medium">Two-Factor Authentication</h3>
-                    <p className="text-muted-foreground">
-                      Add an extra layer of security to your account
-                    </p>
-                  </div>
-                  
-                  <div className="flex items-center justify-between rounded-lg border p-4">
-                    <div className="space-y-0.5">
-                      <h4 className="text-base font-medium">Enable Two-Factor Authentication</h4>
-                      <p className="text-sm text-muted-foreground">
-                        Protect your account with an additional verification step
-                      </p>
-                    </div>
-                    <Switch disabled />
-                  </div>
-                </div>
-                
-                <div className="flex justify-end">
-                  <Button disabled>
-                    Save Changes
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+                ) : (
+                  <Form {...securityForm}>
+                    <form onSubmit={securityForm.handleSubmit(handleSecuritySubmit)} className="space-y-4">
+                      <FormField
+                        control={securityForm.control}
+                        name="current_password"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Current Password</FormLabel>
+                            <FormControl>
+                              <Input type="password" placeholder="Enter current password" {...field} />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <FormField
+                        control={securityForm.control}
+                        name="new_password"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>New Password</FormLabel>
+                            <FormControl>
+                              <Input type="password" placeholder="Enter new password" {...field} />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <FormField
+                        control={securityForm.control}
+                        name="confirm_password"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Confirm New Password</FormLabel>
+                            <FormControl>
+                              <Input type="password" placeholder="Confirm new password" {...field} />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                      
+                      <Button 
+                        type="submit" 
+                        className="mt-4"
+                        disabled={updatePasswordMutation.isPending}
+                      >
+                        {updatePasswordMutation.isPending ? (
+                          <>
+                            Updating Password <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                          </>
+                        ) : (
+                          "Update Password"
+                        )}
+                      </Button>
+                    </form>
+                  </Form>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
     </AppLayout>
   );
 }

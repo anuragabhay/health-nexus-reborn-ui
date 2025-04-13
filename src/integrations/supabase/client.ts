@@ -294,6 +294,7 @@ supabase.channel('realtime-tables')
   .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory_items' }, () => {})
   .on('postgres_changes', { event: '*', schema: 'public', table: 'prescriptions' }, () => {})
   .on('postgres_changes', { event: '*', schema: 'public', table: 'prescription_items' }, () => {})
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, () => {})
   .subscribe();
 
 // Create a helper function to use instead of supabase.raw

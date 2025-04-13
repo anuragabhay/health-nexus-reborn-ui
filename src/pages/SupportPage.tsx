@@ -1,3 +1,4 @@
+
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useState } from "react";
@@ -20,7 +21,8 @@ import {
   CheckCircle2,
   Clock, 
   AlertCircle,
-  ChevronRight
+  ChevronRight,
+  Loader2
 } from "lucide-react";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
@@ -99,7 +101,7 @@ function SupportPage() {
     mutationFn: async (ticketData: { subject: string; description: string; priority: string }) => {
       if (!user) throw new Error("User not authenticated");
       
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("support_tickets")
         .insert([{
           user_id: user.id,
@@ -107,20 +109,25 @@ function SupportPage() {
           description: ticketData.description,
           priority: ticketData.priority,
           status: "open",
-        }]);
+        }])
+        .select();
       
       if (error) {
-        toast.error("Failed to create support ticket");
+        console.error("Error creating support ticket:", error);
         throw error;
       }
       
-      return true;
+      return data[0] as SupportTicket;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       toast.success("Support ticket created successfully");
       setIsNewTicketOpen(false);
       form.reset();
       queryClient.invalidateQueries({ queryKey: ["support-tickets", user?.id] });
+      
+      // Automatically open the newly created ticket
+      setSelectedTicket(data);
+      setIsViewTicketOpen(true);
     },
     onError: (error) => {
       console.error("Error creating support ticket:", error);
@@ -133,20 +140,21 @@ function SupportPage() {
     mutationFn: async ({ ticketId, message }: { ticketId: string; message: string }) => {
       if (!user) throw new Error("User not authenticated");
       
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("support_ticket_messages")
         .insert([{
           ticket_id: ticketId,
           user_id: user.id,
           message: message,
-        }]);
+        }])
+        .select();
       
       if (error) {
         toast.error("Failed to send message");
         throw error;
       }
       
-      return true;
+      return data[0] as SupportTicketMessage;
     },
     onSuccess: () => {
       toast.success("Message sent successfully");
@@ -208,7 +216,11 @@ function SupportPage() {
 
   // Form submission handler for new ticket
   const onSubmit = async (values: any) => {
-    await createTicket.mutateAsync(values);
+    try {
+      await createTicket.mutateAsync(values);
+    } catch (error) {
+      console.error("Error submitting form:", error);
+    }
   };
 
   // Handle sending a message in the ticket view
@@ -328,7 +340,10 @@ function SupportPage() {
               </div>
               
               {ticketsLoading ? (
-                <div className="text-center py-8">Loading tickets...</div>
+                <div className="text-center py-8">
+                  <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+                  <p className="mt-2 text-sm text-muted-foreground">Loading tickets...</p>
+                </div>
               ) : filteredTickets && filteredTickets.length > 0 ? (
                 <div className="border rounded-md overflow-hidden">
                   <div className="grid grid-cols-[1fr_auto_auto_auto] gap-4 px-4 py-3 bg-muted text-sm font-medium">
@@ -573,7 +588,11 @@ function SupportPage() {
                   Cancel
                 </Button>
                 <Button type="submit" disabled={createTicket.isPending}>
-                  {createTicket.isPending ? "Creating..." : "Create Ticket"}
+                  {createTicket.isPending ? (
+                    <>Creating... <Loader2 className="ml-2 h-4 w-4 animate-spin" /></>
+                  ) : (
+                    "Create Ticket"
+                  )}
                 </Button>
               </DialogFooter>
             </form>
@@ -620,7 +639,10 @@ function SupportPage() {
           
           <div className="flex-1 overflow-y-auto py-4">
             {ticketDetailsLoading ? (
-              <div className="text-center py-4">Loading ticket details...</div>
+              <div className="text-center py-4">
+                <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+                <p className="mt-2 text-sm text-muted-foreground">Loading ticket details...</p>
+              </div>
             ) : (
               <div className="space-y-6">
                 <Card>
@@ -642,7 +664,11 @@ function SupportPage() {
                       {ticketDetails.messages.map((message) => (
                         <div 
                           key={message.id} 
-                          className="p-4 rounded-lg border"
+                          className={`p-4 rounded-lg border ${
+                            message.user_id === user?.id 
+                              ? 'border-primary/20 bg-primary/5' 
+                              : 'border-muted'
+                          }`}
                         >
                           <div className="flex items-center justify-between mb-2">
                             <div className="font-medium">
@@ -677,7 +703,10 @@ function SupportPage() {
                 className="min-h-[100px]"
               />
               <div className="flex justify-between">
-                <Select defaultValue={ticketDetails?.status || selectedTicket?.status || "open"} disabled>
+                <Select 
+                  value={ticketDetails?.status || selectedTicket?.status || "open"} 
+                  disabled
+                >
                   <SelectTrigger className="w-[180px]">
                     <SelectValue placeholder="Status" />
                   </SelectTrigger>
@@ -700,7 +729,11 @@ function SupportPage() {
                     onClick={handleSendMessage}
                     disabled={!newMessage.trim() || addMessage.isPending}
                   >
-                    {addMessage.isPending ? "Sending..." : "Send Message"}
+                    {addMessage.isPending ? (
+                      <>Sending... <Loader2 className="ml-2 h-4 w-4 animate-spin" /></>
+                    ) : (
+                      "Send Message"
+                    )}
                   </Button>
                 </div>
               </div>

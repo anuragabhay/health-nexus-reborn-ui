@@ -47,14 +47,19 @@ export function PharmacyRequestsList() {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["pharmacy-requests"],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_pharmacy_inventory_requests');
+      try {
+        const { data, error } = await supabase.rpc('get_pharmacy_inventory_requests');
 
-      if (error) {
-        console.error("Error fetching pharmacy requests:", error);
-        throw new Error("Failed to fetch pharmacy requests");
+        if (error) {
+          console.error("Error fetching pharmacy requests:", error);
+          throw new Error(`Failed to fetch pharmacy requests: ${error.message}`);
+        }
+
+        return data as PharmacyInventoryRequest[];
+      } catch (err) {
+        console.error("Error in pharmacy requests query:", err);
+        throw err;
       }
-
-      return data as PharmacyInventoryRequest[];
     },
   });
 
@@ -65,14 +70,22 @@ export function PharmacyRequestsList() {
   }, [data]);
 
   const updateRequestStatus = async (id: string, newStatus: string) => {
-    const { error } = await supabase
-      .from("pharmacy_inventory_requests")
-      .update({ status: newStatus, [newStatus === 'approved' ? 'approved_date' : 'fulfilled_date']: new Date().toISOString() })
-      .eq("id", id);
+    try {
+      const { error } = await supabase
+        .from("pharmacy_inventory_requests")
+        .update({ 
+          status: newStatus, 
+          [newStatus === 'approved' ? 'approved_date' : 'fulfilled_date']: new Date().toISOString() 
+        })
+        .eq("id", id);
 
-    if (error) {
-      console.error(`Error updating request status to ${newStatus}:`, error);
-      throw new Error(`Failed to update request status to ${newStatus}`);
+      if (error) {
+        console.error(`Error updating request status to ${newStatus}:`, error);
+        throw new Error(`Failed to update request status to ${newStatus}: ${error.message}`);
+      }
+    } catch (err) {
+      console.error(`Error in updateRequestStatus for ${newStatus}:`, err);
+      throw err;
     }
   };
 
@@ -81,6 +94,7 @@ export function PharmacyRequestsList() {
     onSuccess: () => {
       toast.success("Request approved successfully");
       queryClient.invalidateQueries({ queryKey: ["pharmacy-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["pharmacy-requests-count"] });
       setIsDialogOpen(false);
     },
     onError: (error: any) => {
@@ -94,6 +108,7 @@ export function PharmacyRequestsList() {
     onSuccess: () => {
       toast.success("Request fulfilled successfully");
       queryClient.invalidateQueries({ queryKey: ["pharmacy-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["pharmacy-requests-count"] });
       setIsDialogOpen(false);
     },
     onError: (error: any) => {
@@ -143,9 +158,20 @@ export function PharmacyRequestsList() {
       <div className="text-center py-10 text-red-500">
         <AlertTriangle className="mx-auto h-8 w-8" />
         <p className="mt-2">Error loading requests</p>
+        <p className="text-sm text-muted-foreground mt-1">
+          {error instanceof Error ? error.message : "Unknown error occurred"}
+        </p>
         <Button variant="outline" className="mt-2" onClick={() => refetch()}>
           Try again
         </Button>
+      </div>
+    );
+  }
+
+  if (!requests || requests.length === 0) {
+    return (
+      <div className="text-center py-10">
+        <p className="text-muted-foreground">No medication requests found</p>
       </div>
     );
   }
