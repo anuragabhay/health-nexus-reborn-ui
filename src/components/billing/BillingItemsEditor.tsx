@@ -24,7 +24,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/components/ui/use-toast";
 
-interface BillingItem {
+export interface BillingItem {
   item_type: string;
   item_description: string;
   unit_price: number;
@@ -38,9 +38,19 @@ interface BillingItemsEditorProps {
   items: BillingItem[];
   onChange: (items: BillingItem[]) => void;
   patientId?: string;
+  availableItems?: BillingItem[];
+  showItemSelector?: boolean;
+  onItemsUpdate?: (items: BillingItem[]) => void;
 }
 
-export function BillingItemsEditor({ items, onChange, patientId }: BillingItemsEditorProps) {
+export function BillingItemsEditor({ 
+  items, 
+  onChange, 
+  patientId, 
+  availableItems, 
+  showItemSelector = false, 
+  onItemsUpdate 
+}: BillingItemsEditorProps) {
   const [billingItems, setBillingItems] = useState<BillingItem[]>(items);
   const [showPrescriptionDialog, setShowPrescriptionDialog] = useState(false);
   const { toast } = useToast();
@@ -140,6 +150,9 @@ export function BillingItemsEditor({ items, onChange, patientId }: BillingItemsE
 
     setBillingItems(updatedItems);
     onChange(updatedItems);
+    if (onItemsUpdate) {
+      onItemsUpdate(updatedItems);
+    }
   };
 
   const addItem = () => {
@@ -151,14 +164,21 @@ export function BillingItemsEditor({ items, onChange, patientId }: BillingItemsE
       discount: 0,
       total_price: 0,
     };
-    setBillingItems([...billingItems, newItem]);
-    onChange([...billingItems, newItem]);
+    const newItems = [...billingItems, newItem];
+    setBillingItems(newItems);
+    onChange(newItems);
+    if (onItemsUpdate) {
+      onItemsUpdate(newItems);
+    }
   };
 
   const removeItem = (index: number) => {
     const updatedItems = billingItems.filter((_, i) => i !== index);
     setBillingItems(updatedItems);
     onChange(updatedItems);
+    if (onItemsUpdate) {
+      onItemsUpdate(updatedItems);
+    }
   };
 
   const addPrescriptionItems = () => {
@@ -192,6 +212,9 @@ export function BillingItemsEditor({ items, onChange, patientId }: BillingItemsE
     const updatedItems = [...billingItems, ...newBillingItems];
     setBillingItems(updatedItems);
     onChange(updatedItems);
+    if (onItemsUpdate) {
+      onItemsUpdate(updatedItems);
+    }
     setShowPrescriptionDialog(false);
   };
 

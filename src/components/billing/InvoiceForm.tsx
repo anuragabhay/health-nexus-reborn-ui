@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -499,7 +500,8 @@ export function InvoiceForm({ onCancel, onSuccess, invoice }: InvoiceFormProps) 
 
                   <BillingItemsEditor 
                     items={billingItems}
-                    onItemsUpdate={setBillingItems}
+                    onChange={setBillingItems}
+                    patientId={form.watch('patient_id')}
                   />
 
                   <div className="flex justify-end space-x-4 pt-4">

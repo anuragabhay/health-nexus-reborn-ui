@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -50,13 +49,42 @@ import { Search, Plus, Edit, Trash, Loader2, RefreshCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
 
+// Define doctor and staff types
+interface StaffMember {
+  id: string;
+  name: string;
+  email: string;
+  department: string;
+  designation: string;
+  joining_date: string;
+  phone: string | null;
+  status: string;
+  user_id: string | null;
+  created_at: string;
+  updated_at: string;
+  is_doctor?: boolean;
+}
+
+interface Doctor {
+  id: string;
+  name: string;
+  email: string | null;
+  department: string;
+  specialization: string;
+  contact_number: string | null;
+  created_at: string;
+  is_doctor: true;
+}
+
+type StaffOrDoctor = StaffMember | Doctor;
+
 export function StaffList() {
   const [searchTerm, setSearchTerm] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState<string | null>(null);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [selectedStaff, setSelectedStaff] = useState<any>(null);
+  const [selectedStaff, setSelectedStaff] = useState<StaffOrDoctor | null>(null);
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -98,7 +126,7 @@ export function StaffList() {
       }));
 
       // Combine both datasets
-      return [...staffMembers, ...doctorsAsStaff];
+      return [...staffMembers, ...doctorsAsStaff] as StaffOrDoctor[];
     },
   });
 
@@ -162,7 +190,7 @@ export function StaffList() {
   const updateStaffMutation = useMutation({
     mutationFn: async (data: any) => {
       // Check if this is a doctor (we shouldn't update doctor records from here)
-      if (selectedStaff.is_doctor) {
+      if (selectedStaff && 'is_doctor' in selectedStaff && selectedStaff.is_doctor) {
         toast.error("Doctor records should be updated from the Doctors page");
         return false;
       }
@@ -177,7 +205,7 @@ export function StaffList() {
           designation: data.designation,
           status: data.status,
         })
-        .eq("id", selectedStaff.id);
+        .eq("id", selectedStaff!.id);
 
       if (error) throw error;
       return true;
@@ -197,7 +225,7 @@ export function StaffList() {
   const deleteStaffMutation = useMutation({
     mutationFn: async () => {
       // Check if this is a doctor (we shouldn't delete doctor records from here)
-      if (selectedStaff.is_doctor) {
+      if (selectedStaff && 'is_doctor' in selectedStaff && selectedStaff.is_doctor) {
         toast.error("Doctor records should be managed from the Doctors page");
         return false;
       }
@@ -205,7 +233,7 @@ export function StaffList() {
       const { error } = await supabase
         .from("staff")
         .delete()
-        .eq("id", selectedStaff.id);
+        .eq("id", selectedStaff!.id);
 
       if (error) throw error;
       return true;
@@ -251,10 +279,10 @@ export function StaffList() {
       editForm.reset({
         name: selectedStaff.name || "",
         email: selectedStaff.email || "",
-        phone: selectedStaff.phone || "",
+        phone: 'phone' in selectedStaff ? selectedStaff.phone || "" : 'contact_number' in selectedStaff ? selectedStaff.contact_number || "" : "",
         department: selectedStaff.department || "",
-        designation: selectedStaff.designation || "",
-        status: selectedStaff.status || "active",
+        designation: 'designation' in selectedStaff ? selectedStaff.designation || "" : 'specialization' in selectedStaff ? selectedStaff.specialization || "" : "",
+        status: 'status' in selectedStaff ? selectedStaff.status || "active" : "active",
       });
     }
   }, [selectedStaff, editForm]);
@@ -277,13 +305,13 @@ export function StaffList() {
   };
 
   // Choose staff for edit
-  const handleEditStaff = (staff: any) => {
+  const handleEditStaff = (staff: StaffOrDoctor) => {
     setSelectedStaff(staff);
     setIsEditDialogOpen(true);
   };
 
   // Choose staff for delete
-  const handleDeleteStaff = (staff: any) => {
+  const handleDeleteStaff = (staff: StaffOrDoctor) => {
     setSelectedStaff(staff);
     setIsDeleteDialogOpen(true);
   };
@@ -367,29 +395,43 @@ export function StaffList() {
                     <TableRow key={staff.id}>
                       <TableCell className="font-medium">{staff.name}</TableCell>
                       <TableCell>{staff.department}</TableCell>
-                      <TableCell>{staff.designation}</TableCell>
+                      <TableCell>
+                        {'designation' in staff ? staff.designation : 'specialization' in staff ? staff.specialization : ''}
+                      </TableCell>
                       <TableCell>
                         {staff.email && <div className="text-sm">{staff.email}</div>}
-                        {staff.phone && <div className="text-sm text-muted-foreground">{staff.phone}</div>}
+                        {'phone' in staff && staff.phone ? (
+                          <div className="text-sm text-muted-foreground">{staff.phone}</div>
+                        ) : 'contact_number' in staff && staff.contact_number ? (
+                          <div className="text-sm text-muted-foreground">{staff.contact_number}</div>
+                        ) : null}
                       </TableCell>
                       <TableCell>
                         {staff.joining_date ? format(new Date(staff.joining_date), 'MMM d, yyyy') : '-'}
                       </TableCell>
                       <TableCell>
                         <Badge
-                          variant={staff.status === "active" ? "outline" : "secondary"}
+                          variant={
+                            'is_doctor' in staff && staff.is_doctor 
+                              ? "outline" 
+                              : 'status' in staff && staff.status === "active" 
+                                ? "outline" 
+                                : "secondary"
+                          }
                           className={
-                            staff.status === "active"
-                              ? "bg-green-500/10 text-green-500"
-                              : "bg-amber-500/10 text-amber-500"
+                            'is_doctor' in staff && staff.is_doctor
+                              ? "bg-blue-500/10 text-blue-500"
+                              : 'status' in staff && staff.status === "active"
+                                ? "bg-green-500/10 text-green-500"
+                                : "bg-amber-500/10 text-amber-500"
                           }
                         >
-                          {staff.is_doctor ? "Doctor" : staff.status}
+                          {'is_doctor' in staff && staff.is_doctor ? "Doctor" : 'status' in staff ? staff.status : "Active"}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end space-x-1">
-                          {!staff.is_doctor && (
+                          {!('is_doctor' in staff && staff.is_doctor) && (
                             <>
                               <Button
                                 variant="ghost"
@@ -407,17 +449,6 @@ export function StaffList() {
                               </Button>
                             </>
                           )}
-                          {staff.is_doctor && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => {
-                                toast.info("Edit doctor records from the Doctors page");
-                              }}
-                            >
-                              View in Doctors
-                            </Button>
-                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -425,7 +456,7 @@ export function StaffList() {
                 ) : (
                   <TableRow>
                     <TableCell colSpan={7} className="text-center py-6 text-muted-foreground">
-                      No staff members found
+                      No staff found matching your criteria
                     </TableCell>
                   </TableRow>
                 )}
@@ -437,12 +468,10 @@ export function StaffList() {
 
       {/* Create Staff Dialog */}
       <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-        <DialogContent className="sm:max-w-[550px]">
+        <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
             <DialogTitle>Add New Staff Member</DialogTitle>
-            <DialogDescription>
-              Enter the details for the new staff member.
-            </DialogDescription>
+            <DialogDescription>Fill out the form below to add a new staff member</DialogDescription>
           </DialogHeader>
           <Form {...createForm}>
             <form onSubmit={createForm.handleSubmit(handleCreateSubmit)} className="space-y-4">
@@ -459,12 +488,43 @@ export function StaffList() {
                   </FormItem>
                 )}
               />
-              <div className="flex flex-col sm:flex-row gap-4">
+              
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={createForm.control}
+                  name="department"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Department</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Department" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <FormField
+                  control={createForm.control}
+                  name="designation"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Designation</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Designation" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={createForm.control}
                   name="email"
                   render={({ field }) => (
-                    <FormItem className="flex-1">
+                    <FormItem>
                       <FormLabel>Email</FormLabel>
                       <FormControl>
                         <Input type="email" placeholder="Email address" {...field} />
@@ -473,11 +533,12 @@ export function StaffList() {
                     </FormItem>
                   )}
                 />
+                
                 <FormField
                   control={createForm.control}
                   name="phone"
                   render={({ field }) => (
-                    <FormItem className="flex-1">
+                    <FormItem>
                       <FormLabel>Phone</FormLabel>
                       <FormControl>
                         <Input placeholder="Phone number" {...field} />
@@ -487,34 +548,7 @@ export function StaffList() {
                   )}
                 />
               </div>
-              <div className="flex flex-col sm:flex-row gap-4">
-                <FormField
-                  control={createForm.control}
-                  name="department"
-                  render={({ field }) => (
-                    <FormItem className="flex-1">
-                      <FormLabel>Department</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Department" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={createForm.control}
-                  name="designation"
-                  render={({ field }) => (
-                    <FormItem className="flex-1">
-                      <FormLabel>Designation</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Job title" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+              
               <FormField
                 control={createForm.control}
                 name="joining_date"
@@ -528,38 +562,33 @@ export function StaffList() {
                   </FormItem>
                 )}
               />
+              
               <DialogFooter>
                 <Button
-                  type="button"
-                  variant="outline"
+                  type="button" 
+                  variant="outline" 
                   onClick={() => setIsCreateDialogOpen(false)}
                 >
                   Cancel
                 </Button>
-                <Button
+                <Button 
                   type="submit"
                   disabled={createStaffMutation.isPending}
                 >
-                  {createStaffMutation.isPending ? (
-                    <>Saving... <Loader2 className="ml-2 h-4 w-4 animate-spin" /></>
-                  ) : (
-                    "Add Staff Member"
-                  )}
+                  {createStaffMutation.isPending ? "Adding..." : "Add Staff"}
                 </Button>
               </DialogFooter>
             </form>
           </Form>
         </DialogContent>
       </Dialog>
-
+      
       {/* Edit Staff Dialog */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="sm:max-w-[550px]">
+        <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
             <DialogTitle>Edit Staff Member</DialogTitle>
-            <DialogDescription>
-              Update the details for this staff member.
-            </DialogDescription>
+            <DialogDescription>Update staff member information</DialogDescription>
           </DialogHeader>
           <Form {...editForm}>
             <form onSubmit={editForm.handleSubmit(handleEditSubmit)} className="space-y-4">
@@ -659,56 +688,47 @@ export function StaffList() {
               />
               <DialogFooter>
                 <Button
-                  type="button"
-                  variant="outline"
+                  type="button" 
+                  variant="outline" 
                   onClick={() => setIsEditDialogOpen(false)}
                 >
                   Cancel
                 </Button>
-                <Button
+                <Button 
                   type="submit"
                   disabled={updateStaffMutation.isPending}
                 >
-                  {updateStaffMutation.isPending ? (
-                    <>Saving... <Loader2 className="ml-2 h-4 w-4 animate-spin" /></>
-                  ) : (
-                    "Update Staff Member"
-                  )}
+                  {updateStaffMutation.isPending ? "Updating..." : "Update Staff"}
                 </Button>
               </DialogFooter>
             </form>
           </Form>
         </DialogContent>
       </Dialog>
-
+      
       {/* Delete Confirmation Dialog */}
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
-            <DialogTitle>Confirm Deletion</DialogTitle>
+            <DialogTitle>Delete Staff Member</DialogTitle>
             <DialogDescription>
-              Are you sure you want to delete {selectedStaff?.name}? This action cannot be undone.
+              Are you sure you want to delete this staff member? This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button
-              type="button"
-              variant="outline"
+              type="button" 
+              variant="outline" 
               onClick={() => setIsDeleteDialogOpen(false)}
             >
               Cancel
             </Button>
-            <Button
-              type="button"
+            <Button 
               variant="destructive"
               onClick={() => deleteStaffMutation.mutate()}
               disabled={deleteStaffMutation.isPending}
             >
-              {deleteStaffMutation.isPending ? (
-                <>Deleting... <Loader2 className="ml-2 h-4 w-4 animate-spin" /></>
-              ) : (
-                "Delete Staff Member"
-              )}
+              {deleteStaffMutation.isPending ? "Deleting..." : "Delete"}
             </Button>
           </DialogFooter>
         </DialogContent>
