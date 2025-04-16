@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
-import { useToast } from "@/components/ui/use-toast";
+import { toast } from "sonner";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -22,7 +22,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
-// Define the form schema for profile settings
 const profileFormSchema = z.object({
   name: z.string().min(2, {
     message: "Name must be at least 2 characters.",
@@ -35,7 +34,6 @@ const profileFormSchema = z.object({
   department: z.string().optional(),
 });
 
-// Define the form schema for appearance settings
 const appearanceFormSchema = z.object({
   theme: z.enum(["light", "dark", "system"], {
     required_error: "Please select a theme.",
@@ -45,7 +43,6 @@ const appearanceFormSchema = z.object({
   }),
 });
 
-// Define the form schema for notification settings
 const notificationFormSchema = z.object({
   email_notifications: z.boolean().default(false),
   app_notifications: z.boolean().default(true),
@@ -54,7 +51,6 @@ const notificationFormSchema = z.object({
   system_updates: z.boolean().default(true),
 });
 
-// Define the form schema for security settings
 const securityFormSchema = z.object({
   current_password: z.string().min(1, "Current password is required"),
   new_password: z.string().min(8, "Password must be at least 8 characters"),
@@ -65,13 +61,11 @@ const securityFormSchema = z.object({
 });
 
 export default function SettingsPage() {
-  const { user, updateUserProfile } = useAuth();
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("profile");
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
-  const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Profile form
   const profileForm = useForm<z.infer<typeof profileFormSchema>>({
     resolver: zodResolver(profileFormSchema),
     defaultValues: {
@@ -83,7 +77,6 @@ export default function SettingsPage() {
     },
   });
 
-  // Appearance form
   const appearanceForm = useForm<z.infer<typeof appearanceFormSchema>>({
     resolver: zodResolver(appearanceFormSchema),
     defaultValues: {
@@ -92,7 +85,6 @@ export default function SettingsPage() {
     },
   });
 
-  // Notification form
   const notificationForm = useForm<z.infer<typeof notificationFormSchema>>({
     resolver: zodResolver(notificationFormSchema),
     defaultValues: {
@@ -104,7 +96,6 @@ export default function SettingsPage() {
     },
   });
 
-  // Security form
   const securityForm = useForm<z.infer<typeof securityFormSchema>>({
     resolver: zodResolver(securityFormSchema),
     defaultValues: {
@@ -114,13 +105,11 @@ export default function SettingsPage() {
     },
   });
 
-  // Fetch user settings
   const { data: userSettings, isLoading: settingsLoading } = useQuery({
     queryKey: ["user-settings", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
 
-      // First check if settings exist
       const { data: existingSettings, error: fetchError } = await supabase
         .from("settings")
         .select("*")
@@ -132,12 +121,10 @@ export default function SettingsPage() {
         throw fetchError;
       }
 
-      // If settings exist, return them
       if (existingSettings) {
         return existingSettings;
       }
 
-      // If settings don't exist, create default settings
       const defaultSettings = {
         user_id: user.id,
         theme: "system",
@@ -165,13 +152,11 @@ export default function SettingsPage() {
     enabled: !!user?.id,
   });
 
-  // Fetch user profile
   const { data: userProfile, isLoading: profileLoading } = useQuery({
     queryKey: ["user-profile", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
 
-      // Check if user is a doctor
       const { data: doctorData, error: doctorError } = await supabase
         .from("doctors")
         .select("*")
@@ -182,10 +167,10 @@ export default function SettingsPage() {
         return {
           ...doctorData,
           role: "doctor",
+          bio: "",
         };
       }
 
-      // Check if user is staff
       const { data: staffData, error: staffError } = await supabase
         .from("staff")
         .select("*")
@@ -196,20 +181,21 @@ export default function SettingsPage() {
         return {
           ...staffData,
           role: "staff",
+          bio: "",
         };
       }
 
-      // Default to basic user profile
       return {
-        name: user.user_metadata?.full_name || "",
-        email: user.email,
+        name: user?.email?.split('@')[0] || "",
+        email: user?.email || "",
         role: "user",
+        bio: "",
+        department: "",
       };
     },
     enabled: !!user?.id,
   });
 
-  // Update profile form values when data is loaded
   useEffect(() => {
     if (userProfile) {
       profileForm.reset({
@@ -222,15 +208,13 @@ export default function SettingsPage() {
     }
   }, [userProfile, profileForm]);
 
-  // Update appearance form values when settings are loaded
   useEffect(() => {
     if (userSettings) {
       appearanceForm.reset({
-        theme: userSettings.theme || "system",
+        theme: (userSettings.theme || "system") as "light" | "dark" | "system",
         language: userSettings.language || "en",
       });
 
-      // Update notification form
       const notificationPrefs = userSettings.notification_preferences || {
         email: false,
         app: true,
@@ -241,25 +225,22 @@ export default function SettingsPage() {
         email_notifications: notificationPrefs.email,
         app_notifications: notificationPrefs.app,
         sms_notifications: notificationPrefs.sms,
-        appointment_reminders: true, // Default values since they might not exist in DB
+        appointment_reminders: true,
         system_updates: true,
       });
     }
   }, [userSettings, appearanceForm, notificationForm]);
 
-  // Update profile mutation
   const updateProfileMutation = useMutation({
     mutationFn: async (data: z.infer<typeof profileFormSchema>) => {
       if (!user?.id) throw new Error("User not authenticated");
 
-      // Update Supabase auth metadata
-      const { error: authError } = await updateUserProfile({
-        full_name: data.name,
+      const { error: authError } = await supabase.auth.updateUser({
+        data: { full_name: data.name }
       });
 
       if (authError) throw authError;
 
-      // Update profile in the appropriate table based on role
       if (data.role === "doctor") {
         const { error } = await supabase
           .from("doctors")
@@ -267,7 +248,6 @@ export default function SettingsPage() {
             name: data.name,
             email: data.email,
             department: data.department,
-            bio: data.bio,
           })
           .eq("user_id", user.id);
 
@@ -288,23 +268,15 @@ export default function SettingsPage() {
       return true;
     },
     onSuccess: () => {
-      toast({
-        title: "Profile updated",
-        description: "Your profile has been updated successfully.",
-      });
+      toast.success("Profile updated successfully");
       queryClient.invalidateQueries({ queryKey: ["user-profile"] });
     },
     onError: (error) => {
       console.error("Error updating profile:", error);
-      toast({
-        variant: "destructive",
-        title: "Failed to update profile",
-        description: "There was an error updating your profile. Please try again.",
-      });
+      toast.error("Failed to update profile. Please try again.");
     },
   });
 
-  // Update settings mutation
   const updateSettingsMutation = useMutation({
     mutationFn: async (data: {
       appearance?: z.infer<typeof appearanceFormSchema>;
@@ -336,23 +308,15 @@ export default function SettingsPage() {
       return true;
     },
     onSuccess: () => {
-      toast({
-        title: "Settings updated",
-        description: "Your settings have been updated successfully.",
-      });
+      toast.success("Settings updated successfully");
       queryClient.invalidateQueries({ queryKey: ["user-settings"] });
     },
     onError: (error) => {
       console.error("Error updating settings:", error);
-      toast({
-        variant: "destructive",
-        title: "Failed to update settings",
-        description: "There was an error updating your settings. Please try again.",
-      });
+      toast.error("Failed to update settings. Please try again.");
     },
   });
 
-  // Change password mutation
   const changePasswordMutation = useMutation({
     mutationFn: async (data: z.infer<typeof securityFormSchema>) => {
       const { error } = await supabase.auth.updateUser({
@@ -363,44 +327,32 @@ export default function SettingsPage() {
       return true;
     },
     onSuccess: () => {
-      toast({
-        title: "Password updated",
-        description: "Your password has been updated successfully.",
-      });
+      toast.success("Password updated successfully");
       setIsPasswordDialogOpen(false);
       securityForm.reset();
     },
     onError: (error) => {
       console.error("Error updating password:", error);
-      toast({
-        variant: "destructive",
-        title: "Failed to update password",
-        description: "There was an error updating your password. Please try again.",
-      });
+      toast.error("Failed to update password. Please try again.");
     },
   });
 
-  // Handle profile form submission
   const onProfileSubmit = (data: z.infer<typeof profileFormSchema>) => {
     updateProfileMutation.mutate(data);
   };
 
-  // Handle appearance form submission
   const onAppearanceSubmit = (data: z.infer<typeof appearanceFormSchema>) => {
     updateSettingsMutation.mutate({ appearance: data });
   };
 
-  // Handle notification form submission
   const onNotificationSubmit = (data: z.infer<typeof notificationFormSchema>) => {
     updateSettingsMutation.mutate({ notifications: data });
   };
 
-  // Handle security form submission
   const onSecuritySubmit = (data: z.infer<typeof securityFormSchema>) => {
     changePasswordMutation.mutate(data);
   };
 
-  // Loading state
   if (profileLoading || settingsLoading) {
     return (
       <AppLayout>
@@ -427,7 +379,6 @@ export default function SettingsPage() {
             <TabsTrigger value="security">Security</TabsTrigger>
           </TabsList>
 
-          {/* Profile Settings */}
           <TabsContent value="profile" className="space-y-6">
             <Card>
               <CardHeader>
@@ -439,7 +390,7 @@ export default function SettingsPage() {
               <CardContent>
                 <div className="flex items-center space-x-4 mb-6">
                   <Avatar className="h-16 w-16">
-                    <AvatarImage src={user?.user_metadata?.avatar_url || ""} />
+                    <AvatarImage src="" />
                     <AvatarFallback>
                       {userProfile?.name?.charAt(0) || user?.email?.charAt(0) || "U"}
                     </AvatarFallback>
@@ -545,7 +496,6 @@ export default function SettingsPage() {
             </Card>
           </TabsContent>
 
-          {/* Appearance Settings */}
           <TabsContent value="appearance" className="space-y-6">
             <Card>
               <CardHeader>
@@ -632,7 +582,6 @@ export default function SettingsPage() {
             </Card>
           </TabsContent>
 
-          {/* Notification Settings */}
           <TabsContent value="notifications" className="space-y-6">
             <Card>
               <CardHeader>
@@ -779,7 +728,6 @@ export default function SettingsPage() {
             </Card>
           </TabsContent>
 
-          {/* Security Settings */}
           <TabsContent value="security" className="space-y-6">
             <Card>
               <CardHeader>
@@ -828,7 +776,6 @@ export default function SettingsPage() {
         </Tabs>
       </div>
 
-      {/* Change Password Dialog */}
       <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>

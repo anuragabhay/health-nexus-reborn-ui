@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -495,6 +494,7 @@ export function PrescriptionsList() {
                   <h3 className="text-lg font-medium mb-4">Medications</h3>
                   <BillingItemsEditor 
                     items={prescriptionItems}
+                    onChange={(updatedItems) => setPrescriptionItems(updatedItems)}
                     onItemsUpdate={setPrescriptionItems}
                     availableItems={medicationsAsBillingItems}
                     showItemSelector={true}

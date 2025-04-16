@@ -37,10 +37,10 @@ export interface BillingItem {
 interface BillingItemsEditorProps {
   items: BillingItem[];
   onChange: (items: BillingItem[]) => void;
+  onItemsUpdate?: (items: BillingItem[]) => void;
   patientId?: string;
   availableItems?: BillingItem[];
   showItemSelector?: boolean;
-  onItemsUpdate?: (items: BillingItem[]) => void;
 }
 
 export function BillingItemsEditor({ 

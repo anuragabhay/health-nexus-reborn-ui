@@ -50,33 +50,38 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
 
 // Define doctor and staff types
-interface StaffMember {
+interface Staff {
   id: string;
   name: string;
-  email: string;
   department: string;
   designation: string;
+  email: string;
   joining_date: string;
-  phone: string | null;
+  phone: string;
   status: string;
-  user_id: string | null;
+  user_id: string;
   created_at: string;
   updated_at: string;
-  is_doctor?: boolean;
+  is_doctor?: false;
 }
 
 interface Doctor {
   id: string;
   name: string;
-  email: string | null;
   department: string;
   specialization: string;
-  contact_number: string | null;
+  email: string;
+  available_days: string[];
+  consultation_fee: number;
+  contact_number: string;
+  experience: number;
+  qualification: string;
   created_at: string;
+  updated_at: string;
   is_doctor: true;
 }
 
-type StaffOrDoctor = StaffMember | Doctor;
+type StaffOrDoctor = Staff | Doctor;
 
 export function StaffList() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -396,18 +401,13 @@ export function StaffList() {
                       <TableCell className="font-medium">{staff.name}</TableCell>
                       <TableCell>{staff.department}</TableCell>
                       <TableCell>
-                        {'designation' in staff ? staff.designation : 'specialization' in staff ? staff.specialization : ''}
+                        {staff.is_doctor ? staff.specialization : staff.designation}
                       </TableCell>
+                      <TableCell>{staff.email}</TableCell>
                       <TableCell>
-                        {staff.email && <div className="text-sm">{staff.email}</div>}
-                        {'phone' in staff && staff.phone ? (
-                          <div className="text-sm text-muted-foreground">{staff.phone}</div>
-                        ) : 'contact_number' in staff && staff.contact_number ? (
-                          <div className="text-sm text-muted-foreground">{staff.contact_number}</div>
-                        ) : null}
-                      </TableCell>
-                      <TableCell>
-                        {staff.joining_date ? format(new Date(staff.joining_date), 'MMM d, yyyy') : '-'}
+                        {staff.is_doctor 
+                          ? `${staff.experience} years` 
+                          : new Date(staff.joining_date).toLocaleDateString()}
                       </TableCell>
                       <TableCell>
                         <Badge
