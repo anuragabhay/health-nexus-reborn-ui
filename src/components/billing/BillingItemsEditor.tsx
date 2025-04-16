@@ -33,6 +33,16 @@ export interface BillingItem {
   item_id?: string;
 }
 
+interface PrescriptionItemType {
+  id: string;
+  medication_name: string;
+  medication_id: string;
+  quantity: number;
+  dosage: string;
+  frequency: string;
+  duration: string;
+}
+
 interface BillingItemsEditorProps {
   items: BillingItem[];
   onChange: (items: BillingItem[]) => void;
@@ -109,7 +119,7 @@ export function BillingItemsEditor({
         return [];
       }
 
-      return data;
+      return data as PrescriptionItemType[];
     },
     enabled: !!selectedPrescriptionId,
   });
@@ -191,7 +201,7 @@ export function BillingItemsEditor({
     }
 
     // Create billing items from prescription items
-    const newBillingItems = prescriptionItems.map((item: any) => {
+    const newBillingItems = prescriptionItems.map((item: PrescriptionItemType) => {
       // Find medication price
       const medication = medications?.find((med) => med.id === item.medication_id);
       const price = medication?.price || 0;
@@ -348,7 +358,6 @@ export function BillingItemsEditor({
         )}
       </div>
 
-      {/* Prescription Selection Dialog */}
       <Dialog open={showPrescriptionDialog} onOpenChange={setShowPrescriptionDialog}>
         <DialogContent className="sm:max-w-[600px]">
           <DialogHeader>

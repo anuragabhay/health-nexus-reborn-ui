@@ -63,6 +63,24 @@ type AppearanceFormValues = z.infer<typeof appearanceFormSchema>;
 type NotificationFormValues = z.infer<typeof notificationFormSchema>;
 type SecurityFormValues = z.infer<typeof securityFormSchema>;
 
+interface UserProfile {
+  name?: string;
+  email?: string;
+  role?: string;
+  department?: string;
+  bio?: string;
+}
+
+interface UserSettings {
+  theme?: "light" | "dark" | "system";
+  language?: string;
+  notification_preferences?: {
+    email: boolean;
+    app: boolean;
+    sms: boolean;
+  };
+}
+
 export default function SettingsPage() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("profile");
@@ -125,11 +143,10 @@ export default function SettingsPage() {
       }
 
       if (existingSettings) {
-        return existingSettings;
+        return existingSettings as UserSettings;
       }
 
-      const defaultSettings = {
-        user_id: user.id,
+      const defaultSettings: UserSettings = {
         theme: "system",
         language: "en",
         notification_preferences: {
@@ -141,7 +158,7 @@ export default function SettingsPage() {
 
       const { data: newSettings, error: createError } = await supabase
         .from("settings")
-        .insert(defaultSettings)
+        .insert({...defaultSettings, user_id: user.id})
         .select()
         .single();
 
@@ -150,7 +167,7 @@ export default function SettingsPage() {
         throw createError;
       }
 
-      return newSettings;
+      return newSettings as UserSettings;
     },
     enabled: !!user?.id,
   });
@@ -171,7 +188,7 @@ export default function SettingsPage() {
           ...doctorData,
           role: "doctor",
           bio: "",
-        };
+        } as UserProfile;
       }
 
       const { data: staffData, error: staffError } = await supabase
@@ -185,7 +202,7 @@ export default function SettingsPage() {
           ...staffData,
           role: "staff",
           bio: "",
-        };
+        } as UserProfile;
       }
 
       return {
@@ -194,7 +211,7 @@ export default function SettingsPage() {
         role: "user",
         bio: "",
         department: "",
-      };
+      } as UserProfile;
     },
     enabled: !!user?.id,
   });
@@ -287,7 +304,7 @@ export default function SettingsPage() {
     }) => {
       if (!user?.id) throw new Error("User not authenticated");
 
-      const updateData: any = {};
+      const updateData: Record<string, any> = {};
 
       if (data.appearance) {
         updateData.theme = data.appearance.theme;
