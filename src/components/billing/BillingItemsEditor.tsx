@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -192,7 +191,7 @@ export function BillingItemsEditor({
     }
 
     // Create billing items from prescription items
-    const newBillingItems = prescriptionItems.map((item) => {
+    const newBillingItems = prescriptionItems.map((item: any) => {
       // Find medication price
       const medication = medications?.find((med) => med.id === item.medication_id);
       const price = medication?.price || 0;

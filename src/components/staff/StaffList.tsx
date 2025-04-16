@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -284,9 +285,9 @@ export function StaffList() {
       editForm.reset({
         name: selectedStaff.name || "",
         email: selectedStaff.email || "",
-        phone: 'phone' in selectedStaff ? selectedStaff.phone || "" : 'contact_number' in selectedStaff ? selectedStaff.contact_number || "" : "",
+        phone: 'contact_number' in selectedStaff ? selectedStaff.contact_number || "" : 'phone' in selectedStaff ? selectedStaff.phone || "" : "",
         department: selectedStaff.department || "",
-        designation: 'designation' in selectedStaff ? selectedStaff.designation || "" : 'specialization' in selectedStaff ? selectedStaff.specialization || "" : "",
+        designation: 'specialization' in selectedStaff ? selectedStaff.specialization || "" : 'designation' in selectedStaff ? selectedStaff.designation || "" : "",
         status: 'status' in selectedStaff ? selectedStaff.status || "active" : "active",
       });
     }
@@ -401,13 +402,13 @@ export function StaffList() {
                       <TableCell className="font-medium">{staff.name}</TableCell>
                       <TableCell>{staff.department}</TableCell>
                       <TableCell>
-                        {staff.is_doctor ? staff.specialization : staff.designation}
+                        {'specialization' in staff ? staff.specialization : 'designation' in staff ? staff.designation : ''}
                       </TableCell>
                       <TableCell>{staff.email}</TableCell>
                       <TableCell>
-                        {staff.is_doctor 
+                        {'experience' in staff 
                           ? `${staff.experience} years` 
-                          : new Date(staff.joining_date).toLocaleDateString()}
+                          : 'joining_date' in staff ? new Date(staff.joining_date).toLocaleDateString() : ''}
                       </TableCell>
                       <TableCell>
                         <Badge

@@ -7,7 +7,6 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
@@ -17,10 +16,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Loader2, Save, AlertTriangle, CheckCircle2 } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Loader2, Save } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const profileFormSchema = z.object({
   name: z.string().min(2, {
@@ -60,13 +58,18 @@ const securityFormSchema = z.object({
   path: ["confirm_password"],
 });
 
+type ProfileFormValues = z.infer<typeof profileFormSchema>;
+type AppearanceFormValues = z.infer<typeof appearanceFormSchema>;
+type NotificationFormValues = z.infer<typeof notificationFormSchema>;
+type SecurityFormValues = z.infer<typeof securityFormSchema>;
+
 export default function SettingsPage() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("profile");
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
   const queryClient = useQueryClient();
 
-  const profileForm = useForm<z.infer<typeof profileFormSchema>>({
+  const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
     defaultValues: {
       name: "",
@@ -77,7 +80,7 @@ export default function SettingsPage() {
     },
   });
 
-  const appearanceForm = useForm<z.infer<typeof appearanceFormSchema>>({
+  const appearanceForm = useForm<AppearanceFormValues>({
     resolver: zodResolver(appearanceFormSchema),
     defaultValues: {
       theme: "system",
@@ -85,7 +88,7 @@ export default function SettingsPage() {
     },
   });
 
-  const notificationForm = useForm<z.infer<typeof notificationFormSchema>>({
+  const notificationForm = useForm<NotificationFormValues>({
     resolver: zodResolver(notificationFormSchema),
     defaultValues: {
       email_notifications: false,
@@ -96,7 +99,7 @@ export default function SettingsPage() {
     },
   });
 
-  const securityForm = useForm<z.infer<typeof securityFormSchema>>({
+  const securityForm = useForm<SecurityFormValues>({
     resolver: zodResolver(securityFormSchema),
     defaultValues: {
       current_password: "",
@@ -232,7 +235,7 @@ export default function SettingsPage() {
   }, [userSettings, appearanceForm, notificationForm]);
 
   const updateProfileMutation = useMutation({
-    mutationFn: async (data: z.infer<typeof profileFormSchema>) => {
+    mutationFn: async (data: ProfileFormValues) => {
       if (!user?.id) throw new Error("User not authenticated");
 
       const { error: authError } = await supabase.auth.updateUser({
@@ -279,8 +282,8 @@ export default function SettingsPage() {
 
   const updateSettingsMutation = useMutation({
     mutationFn: async (data: {
-      appearance?: z.infer<typeof appearanceFormSchema>;
-      notifications?: z.infer<typeof notificationFormSchema>;
+      appearance?: AppearanceFormValues;
+      notifications?: NotificationFormValues;
     }) => {
       if (!user?.id) throw new Error("User not authenticated");
 
@@ -318,7 +321,7 @@ export default function SettingsPage() {
   });
 
   const changePasswordMutation = useMutation({
-    mutationFn: async (data: z.infer<typeof securityFormSchema>) => {
+    mutationFn: async (data: SecurityFormValues) => {
       const { error } = await supabase.auth.updateUser({
         password: data.new_password,
       });
@@ -337,19 +340,19 @@ export default function SettingsPage() {
     },
   });
 
-  const onProfileSubmit = (data: z.infer<typeof profileFormSchema>) => {
+  const onProfileSubmit = (data: ProfileFormValues) => {
     updateProfileMutation.mutate(data);
   };
 
-  const onAppearanceSubmit = (data: z.infer<typeof appearanceFormSchema>) => {
+  const onAppearanceSubmit = (data: AppearanceFormValues) => {
     updateSettingsMutation.mutate({ appearance: data });
   };
 
-  const onNotificationSubmit = (data: z.infer<typeof notificationFormSchema>) => {
+  const onNotificationSubmit = (data: NotificationFormValues) => {
     updateSettingsMutation.mutate({ notifications: data });
   };
 
-  const onSecuritySubmit = (data: z.infer<typeof securityFormSchema>) => {
+  const onSecuritySubmit = (data: SecurityFormValues) => {
     changePasswordMutation.mutate(data);
   };
 
