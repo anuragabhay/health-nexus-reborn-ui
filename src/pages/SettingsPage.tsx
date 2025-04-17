@@ -131,7 +131,7 @@ export default function SettingsPage() {
     },
   });
 
-  const { data: userSettings, isLoading: settingsLoading } = useQuery<UserSettingsQueryResult>({
+  const { data: userSettings, isLoading: settingsLoading } = useQuery({
     queryKey: ["user-settings", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
@@ -175,9 +175,9 @@ export default function SettingsPage() {
       return newSettings as UserSettings;
     },
     enabled: !!user?.id,
-  });
+  }) as { data: UserSettingsQueryResult, isLoading: boolean };
 
-  const { data: userProfile, isLoading: profileLoading } = useQuery<UserProfileQueryResult>({
+  const { data: userProfile, isLoading: profileLoading } = useQuery({
     queryKey: ["user-profile", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
@@ -219,7 +219,7 @@ export default function SettingsPage() {
       } as UserProfile;
     },
     enabled: !!user?.id,
-  });
+  }) as { data: UserProfileQueryResult, isLoading: boolean };
 
   useEffect(() => {
     if (userProfile) {
