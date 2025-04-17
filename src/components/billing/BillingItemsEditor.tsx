@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -100,7 +101,7 @@ export function BillingItemsEditor({
   });
 
   const [selectedPrescriptionId, setSelectedPrescriptionId] = useState<string | null>(null);
-  const { data: prescriptionItems } = useQuery({
+  const { data: prescriptionItems } = useQuery<PrescriptionItemType[]>({
     queryKey: ["prescription-items", selectedPrescriptionId],
     queryFn: async () => {
       if (!selectedPrescriptionId) return [];
@@ -148,7 +149,7 @@ export function BillingItemsEditor({
     setBillingItems(items);
   }, [items]);
 
-  const handleItemChange = (index: number, field: keyof BillingItem, value: any) => {
+  const handleItemChange = (index: number, field: keyof BillingItem, value: string | number) => {
     const updatedItems = [...billingItems];
     updatedItems[index][field] = value;
 
@@ -202,7 +203,7 @@ export function BillingItemsEditor({
       return;
     }
 
-    const newBillingItems = prescriptionItems.map((item: PrescriptionItemType) => {
+    const newBillingItems = prescriptionItems.map((item) => {
       const medication = medications?.find((med) => med.id === item.medication_id);
       const price = medication?.price || 0;
 

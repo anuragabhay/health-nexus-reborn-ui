@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -136,7 +137,7 @@ export default function SettingsPage() {
     },
   });
 
-  const { data: userSettings, isLoading: settingsLoading } = useQuery({
+  const { data: userSettings, isLoading: settingsLoading } = useQuery<UserSettings>({
     queryKey: ["user-settings", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
