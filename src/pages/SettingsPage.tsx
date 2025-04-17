@@ -131,7 +131,10 @@ export default function SettingsPage() {
     },
   });
 
-  const { data: userSettings, isLoading: settingsLoading } = useQuery({
+  const { 
+    data: userSettings, 
+    isLoading: settingsLoading 
+  } = useQuery<UserSettingsQueryResult, Error>({
     queryKey: ["user-settings", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
@@ -177,7 +180,10 @@ export default function SettingsPage() {
     enabled: !!user?.id,
   });
 
-  const { data: userProfile, isLoading: profileLoading } = useQuery({
+  const { 
+    data: userProfile, 
+    isLoading: profileLoading 
+  } = useQuery<UserProfileQueryResult, Error>({
     queryKey: ["user-profile", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
