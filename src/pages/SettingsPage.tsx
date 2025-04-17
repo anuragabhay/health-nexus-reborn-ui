@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -65,11 +64,13 @@ type NotificationFormValues = z.infer<typeof notificationFormSchema>;
 type SecurityFormValues = z.infer<typeof securityFormSchema>;
 
 interface UserProfile {
+  id?: string;
   name?: string;
   email?: string;
   role?: string;
   department?: string;
   bio?: string;
+  user_id?: string;
 }
 
 interface UserSettings {
@@ -82,15 +83,8 @@ interface UserSettings {
   };
 }
 
-interface UserProfileResponse {
-  id?: string;
-  name?: string;
-  email?: string;
-  role?: string;
-  department?: string;
-  bio?: string;
-  user_id?: string;
-}
+type UserSettingsQueryResult = UserSettings | null;
+type UserProfileQueryResult = UserProfile | null;
 
 export default function SettingsPage() {
   const { user } = useAuth();
@@ -137,7 +131,7 @@ export default function SettingsPage() {
     },
   });
 
-  const { data: userSettings, isLoading: settingsLoading } = useQuery<UserSettings>({
+  const { data: userSettings, isLoading: settingsLoading } = useQuery<UserSettingsQueryResult>({
     queryKey: ["user-settings", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
@@ -183,7 +177,7 @@ export default function SettingsPage() {
     enabled: !!user?.id,
   });
 
-  const { data: userProfile, isLoading: profileLoading } = useQuery<UserProfile>({
+  const { data: userProfile, isLoading: profileLoading } = useQuery<UserProfileQueryResult>({
     queryKey: ["user-profile", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;

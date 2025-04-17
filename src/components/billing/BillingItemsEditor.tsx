@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +31,7 @@ export interface BillingItem {
   discount: number;
   total_price: number;
   item_id?: string;
+  [key: string]: string | number | undefined;
 }
 
 interface PrescriptionItemType {
