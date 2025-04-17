@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -63,6 +64,7 @@ type AppearanceFormValues = z.infer<typeof appearanceFormSchema>;
 type NotificationFormValues = z.infer<typeof notificationFormSchema>;
 type SecurityFormValues = z.infer<typeof securityFormSchema>;
 
+// Define these interfaces clearly without nesting or complex type dependencies
 interface UserProfile {
   id?: string;
   name?: string;
@@ -82,9 +84,6 @@ interface UserSettings {
     sms: boolean;
   };
 }
-
-type UserSettingsQueryResult = UserSettings | null;
-type UserProfileQueryResult = UserProfile | null;
 
 export default function SettingsPage() {
   const { user } = useAuth();
@@ -131,10 +130,8 @@ export default function SettingsPage() {
     },
   });
 
-  const { 
-    data: userSettings, 
-    isLoading: settingsLoading 
-  } = useQuery<UserSettingsQueryResult, Error>({
+  // Modified query for user settings - removed complex type assertions
+  const userSettingsQuery = useQuery({
     queryKey: ["user-settings", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
@@ -180,10 +177,8 @@ export default function SettingsPage() {
     enabled: !!user?.id,
   });
 
-  const { 
-    data: userProfile, 
-    isLoading: profileLoading 
-  } = useQuery<UserProfileQueryResult, Error>({
+  // Modified query for user profile - removed complex type assertions
+  const userProfileQuery = useQuery({
     queryKey: ["user-profile", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
@@ -226,6 +221,12 @@ export default function SettingsPage() {
     },
     enabled: !!user?.id,
   });
+
+  // Destructure the query results
+  const userSettings = userSettingsQuery.data;
+  const settingsLoading = userSettingsQuery.isLoading;
+  const userProfile = userProfileQuery.data;
+  const profileLoading = userProfileQuery.isLoading;
 
   useEffect(() => {
     if (userProfile) {
