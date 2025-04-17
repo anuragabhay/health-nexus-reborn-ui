@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -131,9 +132,10 @@ export default function SettingsPage() {
     },
   });
 
-  const { data: userSettings, isLoading: settingsLoading } = useQuery<UserSettingsQueryResult>({
+  // Fix: Explicitly define the query function return type to avoid deep type instantiation
+  const { data: userSettings, isLoading: settingsLoading } = useQuery({
     queryKey: ["user-settings", user?.id],
-    queryFn: async () => {
+    queryFn: async (): Promise<UserSettingsQueryResult> => {
       if (!user?.id) return null;
 
       const { data: existingSettings, error: fetchError } = await supabase
@@ -177,9 +179,10 @@ export default function SettingsPage() {
     enabled: !!user?.id,
   });
 
-  const { data: userProfile, isLoading: profileLoading } = useQuery<UserProfileQueryResult>({
+  // Fix: Explicitly define the query function return type to avoid deep type instantiation
+  const { data: userProfile, isLoading: profileLoading } = useQuery({
     queryKey: ["user-profile", user?.id],
-    queryFn: async () => {
+    queryFn: async (): Promise<UserProfileQueryResult> => {
       if (!user?.id) return null;
 
       const { data: doctorData, error: doctorError } = await supabase
