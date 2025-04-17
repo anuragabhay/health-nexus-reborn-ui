@@ -81,6 +81,16 @@ interface UserSettings {
   };
 }
 
+interface UserProfileResponse {
+  id?: string;
+  name?: string;
+  email?: string;
+  role?: string;
+  department?: string;
+  bio?: string;
+  user_id?: string;
+}
+
 export default function SettingsPage() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("profile");
@@ -172,7 +182,7 @@ export default function SettingsPage() {
     enabled: !!user?.id,
   });
 
-  const { data: userProfile, isLoading: profileLoading } = useQuery({
+  const { data: userProfile, isLoading: profileLoading } = useQuery<UserProfile>({
     queryKey: ["user-profile", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;

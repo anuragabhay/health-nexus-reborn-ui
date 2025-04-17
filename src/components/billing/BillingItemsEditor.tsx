@@ -43,6 +43,12 @@ interface PrescriptionItemType {
   duration: string;
 }
 
+interface Medication {
+  id: string;
+  name: string;
+  price: number;
+}
+
 interface BillingItemsEditorProps {
   items: BillingItem[];
   onChange: (items: BillingItem[]) => void;
@@ -64,7 +70,6 @@ export function BillingItemsEditor({
   const [showPrescriptionDialog, setShowPrescriptionDialog] = useState(false);
   const { toast } = useToast();
 
-  // Fetch prescriptions for the patient if patientId is provided
   const { data: prescriptions } = useQuery({
     queryKey: ["patient-prescriptions", patientId],
     queryFn: async () => {
@@ -94,7 +99,6 @@ export function BillingItemsEditor({
     enabled: !!patientId,
   });
 
-  // Fetch prescription items when a prescription is selected
   const [selectedPrescriptionId, setSelectedPrescriptionId] = useState<string | null>(null);
   const { data: prescriptionItems } = useQuery({
     queryKey: ["prescription-items", selectedPrescriptionId],
@@ -124,8 +128,7 @@ export function BillingItemsEditor({
     enabled: !!selectedPrescriptionId,
   });
 
-  // Fetch medication prices
-  const { data: medications } = useQuery({
+  const { data: medications } = useQuery<Medication[]>({
     queryKey: ["medications"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -137,7 +140,7 @@ export function BillingItemsEditor({
         return [];
       }
 
-      return data;
+      return data as Medication[];
     },
   });
 
@@ -149,7 +152,6 @@ export function BillingItemsEditor({
     const updatedItems = [...billingItems];
     updatedItems[index][field] = value;
 
-    // Recalculate total price
     if (field === "unit_price" || field === "quantity" || field === "discount") {
       const unitPrice = updatedItems[index].unit_price || 0;
       const quantity = updatedItems[index].quantity || 0;
@@ -200,9 +202,7 @@ export function BillingItemsEditor({
       return;
     }
 
-    // Create billing items from prescription items
     const newBillingItems = prescriptionItems.map((item: PrescriptionItemType) => {
-      // Find medication price
       const medication = medications?.find((med) => med.id === item.medication_id);
       const price = medication?.price || 0;
 
@@ -217,7 +217,6 @@ export function BillingItemsEditor({
       };
     });
 
-    // Add new items to existing billing items
     const updatedItems = [...billingItems, ...newBillingItems];
     setBillingItems(updatedItems);
     onChange(updatedItems);
