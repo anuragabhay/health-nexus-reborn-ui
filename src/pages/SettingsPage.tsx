@@ -175,7 +175,7 @@ export default function SettingsPage() {
       return newSettings as UserSettings;
     },
     enabled: !!user?.id,
-  }) as { data: UserSettingsQueryResult, isLoading: boolean };
+  });
 
   const { data: userProfile, isLoading: profileLoading } = useQuery({
     queryKey: ["user-profile", user?.id],
@@ -219,7 +219,7 @@ export default function SettingsPage() {
       } as UserProfile;
     },
     enabled: !!user?.id,
-  }) as { data: UserProfileQueryResult, isLoading: boolean };
+  });
 
   useEffect(() => {
     if (userProfile) {
