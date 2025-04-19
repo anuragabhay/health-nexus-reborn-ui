@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -34,35 +33,30 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-// Update the Staff interface to match the actual database structure
-interface Staff {
-  id: string;
-  name: string;
-  email: string;
-  department: string;
-  designation: string;
-  joining_date: string;
-  phone: string | null;
-  status: string;
-  user_id: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-// Add a Doctor interface
-interface Doctor {
+interface BaseStaffMember {
   id: string;
   name: string;
   email: string | null;
   department: string;
+}
+
+interface Staff extends BaseStaffMember {
+  designation: string;
+  phone: string | null;
+  status: string;
+  user_id: string | null;
+  joining_date: string;
+  is_doctor?: false;
+}
+
+interface Doctor extends BaseStaffMember {
   specialization: string;
   contact_number: string | null;
   experience: number | null;
-  is_doctor?: true;
+  is_doctor: true;
 }
 
-// Combined type for display
-type StaffMember = Staff | (Doctor & { is_doctor: true });
+type StaffMember = Staff | Doctor;
 
 export default function StaffPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -84,7 +78,6 @@ export default function StaffPage() {
   const { data: staffMembers, isLoading: staffLoading, refetch } = useQuery({
     queryKey: ["staff-combined"],
     queryFn: async () => {
-      // Fetch regular staff
       const { data: staff, error: staffError } = await supabase
         .from("staff")
         .select("*")
@@ -95,7 +88,6 @@ export default function StaffPage() {
         throw staffError;
       }
       
-      // Fetch doctors
       const { data: doctors, error: doctorsError } = await supabase
         .from("doctors")
         .select("*")
@@ -106,14 +98,12 @@ export default function StaffPage() {
         throw doctorsError;
       }
       
-      // Mark doctors with a special flag
       const doctorsWithFlag = doctors.map(doctor => ({
         ...doctor,
         is_doctor: true as const,
-        status: "active", // Set a default status for doctors
+        status: "active",
       }));
       
-      // Combine both lists
       return [...staff, ...doctorsWithFlag] as StaffMember[];
     },
   });
@@ -141,7 +131,6 @@ export default function StaffPage() {
         throw doctorError;
       }
       
-      // Combine and get unique departments
       const allDepartments = [...staffDepts, ...doctorDepts];
       const uniqueDepartments = [...new Set(allDepartments.map(item => item.department))];
       return uniqueDepartments;
@@ -188,20 +177,16 @@ export default function StaffPage() {
     createStaff.mutate(data);
   };
 
-  // Helper function to get position title (designation or specialization)
   const getPosition = (person: StaffMember) => {
-    if ('is_doctor' in person && person.is_doctor) {
-      return person.specialization;
-    }
-    return person.designation;
+    return 'is_doctor' in person && person.is_doctor 
+      ? person.specialization 
+      : person.designation;
   };
   
-  // Helper function to get contact info
   const getContact = (person: StaffMember) => {
-    if ('is_doctor' in person && person.is_doctor) {
-      return person.contact_number || '—';
-    }
-    return person.phone || '—';
+    return 'is_doctor' in person && person.is_doctor 
+      ? person.contact_number || '—' 
+      : person.phone || '—';
   };
 
   return (
@@ -273,7 +258,7 @@ export default function StaffPage() {
                       <TableCell>{getPosition(person)}</TableCell>
                       <TableCell>{getContact(person)}</TableCell>
                       <TableCell>
-                        {'is_doctor' in person ? (
+                        {'is_doctor' in person && person.is_doctor ? (
                           <Badge variant="secondary" className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300">
                             Doctor
                           </Badge>
