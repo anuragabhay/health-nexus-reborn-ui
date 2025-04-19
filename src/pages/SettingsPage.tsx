@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -84,13 +83,6 @@ interface UserSettings {
   };
 }
 
-// Define simple query result types
-interface QueryResult<T> {
-  data: T | null;
-  isLoading: boolean;
-  error: Error | null;
-}
-
 export default function SettingsPage() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("profile");
@@ -136,7 +128,6 @@ export default function SettingsPage() {
     },
   });
 
-  // Simplified user settings query function
   const fetchUserSettings = async () => {
     if (!user?.id) return null;
 
@@ -153,10 +144,10 @@ export default function SettingsPage() {
       }
 
       if (existingSettings) {
-        return existingSettings as UserSettings;
+        return existingSettings;
       }
 
-      const defaultSettings: UserSettings = {
+      const defaultSettings = {
         theme: "system",
         language: "en",
         notification_preferences: {
@@ -177,14 +168,13 @@ export default function SettingsPage() {
         throw createError;
       }
 
-      return newSettings as UserSettings;
+      return newSettings;
     } catch (error) {
       console.error("Error in fetchUserSettings:", error);
       throw error;
     }
   };
 
-  // Simplified user profile query function
   const fetchUserProfile = async () => {
     if (!user?.id) return null;
 
@@ -200,7 +190,7 @@ export default function SettingsPage() {
           ...doctorData,
           role: "doctor",
           bio: "",
-        } as UserProfile;
+        };
       }
 
       const { data: staffData, error: staffError } = await supabase
@@ -214,7 +204,7 @@ export default function SettingsPage() {
           ...staffData,
           role: "staff",
           bio: "",
-        } as UserProfile;
+        };
       }
 
       return {
@@ -223,14 +213,13 @@ export default function SettingsPage() {
         role: "user",
         bio: "",
         department: "",
-      } as UserProfile;
+      };
     } catch (error) {
       console.error("Error in fetchUserProfile:", error);
       throw error;
     }
   };
 
-  // Use the simplified query functions
   const userSettingsQuery = useQuery({
     queryKey: ["user-settings", user?.id],
     queryFn: fetchUserSettings,
