@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -6,7 +7,42 @@ import { PrescriptionsList } from "@/components/pharmacy/PrescriptionsList";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Search, ShoppingCart } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { useForm } from "react-hook-form";
+import { 
+  Form,
+  FormControl,
+  FormField,
+  FormItem, 
+  FormLabel
+} from "@/components/ui/form";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "@/components/ui/use-toast";
+import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 
 type InventoryItem = {
   id: string;
@@ -169,7 +205,10 @@ export default function PharmacyPage() {
       }
     },
     onSuccess: () => {
-      toast.success("Inventory request submitted successfully");
+      toast({
+        title: "Success",
+        description: "Inventory request submitted successfully"
+      });
       setIsRequestDialogOpen(false);
       requestForm.reset();
       queryClient.invalidateQueries({ queryKey: ["pharmacy-inventory-requests"] });
@@ -178,7 +217,11 @@ export default function PharmacyPage() {
     },
     onError: (error) => {
       console.error("Error creating inventory request:", error);
-      toast.error("Failed to create inventory request");
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to create inventory request"
+      });
     },
   });
 
