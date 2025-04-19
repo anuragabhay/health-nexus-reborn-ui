@@ -28,8 +28,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/components/ui/use-toast";
-import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PharmacyRequestsList } from "@/components/pharmacy/PharmacyRequestsList";
 
 type InventoryItem = {
   id: string;
@@ -152,77 +153,100 @@ export default function PharmacyPage() {
         subtitle="Manage prescriptions and pharmacy inventory"
       />
 
-      <div className="space-y-4">
-        <div className="flex justify-between items-center">
-          <div className="relative w-full max-w-sm">
-            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search medications..."
-              className="pl-8"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+      <Tabs defaultValue="inventory" className="w-full">
+        <TabsList className="mb-4">
+          <TabsTrigger value="inventory">Inventory</TabsTrigger>
+          <TabsTrigger value="prescriptions">Prescriptions</TabsTrigger>
+          <TabsTrigger value="requests">Requests</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="inventory" className="space-y-4">
+          <div className="flex justify-between items-center">
+            <div className="relative w-full max-w-sm">
+              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search medications..."
+                className="pl-8"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+            <Button onClick={() => setIsRequestDialogOpen(true)}>
+              <ShoppingCart className="mr-2 h-4 w-4" />
+              Request Medications
+            </Button>
           </div>
-          <Button onClick={() => setIsRequestDialogOpen(true)}>
-            <ShoppingCart className="mr-2 h-4 w-4" />
-            Request Medications
-          </Button>
-        </div>
-        
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-lg">Pharmacy Inventory</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {inventoryLoading ? (
-              <div className="text-center py-8">Loading inventory...</div>
-            ) : filteredInventory && filteredInventory.length > 0 ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Medication Name</TableHead>
-                    <TableHead>Unit</TableHead>
-                    <TableHead>Quantity</TableHead>
-                    <TableHead>Unit Cost</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Location</TableHead>
-                    <TableHead>Supplier</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredInventory.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-medium">{item.item_name}</TableCell>
-                      <TableCell>{item.unit}</TableCell>
-                      <TableCell className={item.quantity <= (item.reorder_level || 10) ? "text-red-500 font-medium" : ""}>
-                        {item.quantity}
-                      </TableCell>
-                      <TableCell>₹{item.unit_cost || 0}</TableCell>
-                      <TableCell>
-                        <Badge
-                          className={
-                            item.status === "in-stock"
-                              ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300"
-                              : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300"
-                          }
-                        >
-                          {item.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{item.location || "—"}</TableCell>
-                      <TableCell>{item.supplier || "—"}</TableCell>
+          
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-lg">Pharmacy Inventory</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {inventoryLoading ? (
+                <div className="text-center py-8">Loading inventory...</div>
+              ) : filteredInventory && filteredInventory.length > 0 ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Medication Name</TableHead>
+                      <TableHead>Unit</TableHead>
+                      <TableHead>Quantity</TableHead>
+                      <TableHead>Unit Cost</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Location</TableHead>
+                      <TableHead>Supplier</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            ) : (
-              <div className="text-center py-8 text-muted-foreground">
-                {searchTerm ? "No medications found matching your search" : "No medications found in pharmacy inventory"}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredInventory.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell className="font-medium">{item.item_name}</TableCell>
+                        <TableCell>{item.unit}</TableCell>
+                        <TableCell className={item.quantity <= (item.reorder_level || 10) ? "text-red-500 font-medium" : ""}>
+                          {item.quantity}
+                        </TableCell>
+                        <TableCell>₹{item.unit_cost || 0}</TableCell>
+                        <TableCell>
+                          <Badge
+                            className={
+                              item.status === "in-stock"
+                                ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300"
+                                : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300"
+                            }
+                          >
+                            {item.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>{item.location || "—"}</TableCell>
+                        <TableCell>{item.supplier || "—"}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  {searchTerm ? "No medications found matching your search" : "No medications found in pharmacy inventory"}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="prescriptions">
+          <PrescriptionsList />
+        </TabsContent>
+
+        <TabsContent value="requests">
+          <Card>
+            <CardHeader>
+              <CardTitle>Medication Requests</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <PharmacyRequestsList />
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={isRequestDialogOpen} onOpenChange={setIsRequestDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
