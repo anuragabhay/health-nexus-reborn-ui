@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -7,18 +6,7 @@ import { PrescriptionsList } from "@/components/pharmacy/PrescriptionsList";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { useForm } from "react-hook-form";
-import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, PlusCircle, ShoppingCart } from "lucide-react";
+import { Search, ShoppingCart } from "lucide-react";
 
 type InventoryItem = {
   id: string;
@@ -74,7 +62,6 @@ export default function PharmacyPage() {
     queryKey: ["pharmacy-inventory-requests"],
     queryFn: async () => {
       try {
-        // Try to use RPC function first
         let result;
         
         try {
@@ -86,7 +73,6 @@ export default function PharmacyPage() {
           console.log("RPC function not available, falling back to regular query");
         }
         
-        // Fallback if RPC doesn't work
         if (!result) {
           const { data, error } = await supabase
             .from("inventory_items")
@@ -149,7 +135,6 @@ export default function PharmacyPage() {
   const createInventoryRequest = useMutation({
     mutationFn: async (data: any) => {
       try {
-        // Try to use the RPC function first
         try {
           const { error } = await supabase
             .rpc('create_inventory_request', {
@@ -165,7 +150,6 @@ export default function PharmacyPage() {
           console.error("Error using RPC function:", rpcError);
         }
         
-        // Fallback if the RPC function doesn't exist
         const { error } = await supabase
           .from("inventory_items")
           .update({
@@ -215,9 +199,8 @@ export default function PharmacyPage() {
       />
 
       <Tabs defaultValue={activeTab} className="w-full" value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid grid-cols-3 mb-4">
+        <TabsList className="grid grid-cols-2 mb-4">
           <TabsTrigger value="inventory">Inventory</TabsTrigger>
-          <TabsTrigger value="requests">Inventory Requests</TabsTrigger>
           <TabsTrigger value="prescriptions">Prescriptions</TabsTrigger>
         </TabsList>
 
@@ -293,70 +276,6 @@ export default function PharmacyPage() {
               </CardContent>
             </Card>
           </div>
-        </TabsContent>
-        
-        <TabsContent value="requests">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg">Inventory Requests</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {requestsLoading ? (
-                <div className="text-center py-8">Loading requests...</div>
-              ) : inventoryRequests && inventoryRequests.length > 0 ? (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Item</TableHead>
-                      <TableHead>Quantity</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Request Date</TableHead>
-                      <TableHead>Approved Date</TableHead>
-                      <TableHead>Fulfilled Date</TableHead>
-                      <TableHead>Notes</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {inventoryRequests.map((request) => (
-                      <TableRow key={request.id}>
-                        <TableCell className="font-medium">{request.item_name}</TableCell>
-                        <TableCell>{request.quantity_requested}</TableCell>
-                        <TableCell>
-                          <Badge
-                            className={
-                              request.status === "fulfilled"
-                                ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300"
-                                : request.status === "approved"
-                                ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300"
-                                : request.status === "rejected"
-                                ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300"
-                                : "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300"
-                            }
-                          >
-                            {request.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>{new Date(request.request_date).toLocaleDateString()}</TableCell>
-                        <TableCell>{request.approved_date ? new Date(request.approved_date).toLocaleDateString() : "—"}</TableCell>
-                        <TableCell>{request.fulfilled_date ? new Date(request.fulfilled_date).toLocaleDateString() : "—"}</TableCell>
-                        <TableCell>{request.notes ? request.notes.replace(/Requested: \d+ units\. Notes: /, '') : "—"}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              ) : (
-                <div className="text-center py-8 text-muted-foreground">
-                  No inventory requests found
-                </div>
-              )}
-              <div className="flex justify-end mt-4">
-                <Button onClick={() => setIsRequestDialogOpen(true)}>
-                  <PlusCircle className="mr-2 h-4 w-4" />
-                  New Request
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
         </TabsContent>
         
         <TabsContent value="prescriptions">

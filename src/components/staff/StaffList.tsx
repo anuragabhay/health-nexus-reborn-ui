@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -50,7 +49,6 @@ import { Search, Plus, Edit, Trash, Loader2, RefreshCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
 
-// Define doctor and staff types
 interface Staff {
   id: string;
   name: string;
@@ -94,53 +92,47 @@ export function StaffList() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  // Fetch staff including doctors
   const { data: staffData, isLoading, error, refetch } = useQuery({
     queryKey: ["staff"],
     queryFn: async () => {
-      // Get regular staff
-      const { data: staffMembers, error: staffError } = await supabase
-        .from("staff")
-        .select("*")
-        .order("name");
+      try {
+        const { data: staffMembers, error: staffError } = await supabase
+          .from("staff")
+          .select("*")
+          .order("name");
 
-      if (staffError) {
-        throw staffError;
+        if (staffError) throw staffError;
+
+        const { data: doctorData, error: doctorError } = await supabase
+          .from("doctors")
+          .select("*")
+          .order("name");
+
+        if (doctorError) throw doctorError;
+
+        const doctorsAsStaff = doctorData.map(doctor => ({
+          id: doctor.id,
+          name: doctor.name,
+          email: doctor.email || "",
+          phone: doctor.contact_number || "",
+          department: doctor.department,
+          designation: doctor.specialization, 
+          joining_date: doctor.created_at,
+          status: "active",
+          is_doctor: true
+        }));
+
+        return [...staffMembers, ...doctorsAsStaff];
+      } catch (err) {
+        console.error("Error fetching staff:", err);
+        throw err;
       }
-
-      // Get doctors and transform them to match staff structure
-      const { data: doctorData, error: doctorError } = await supabase
-        .from("doctors")
-        .select("*")
-        .order("name");
-
-      if (doctorError) {
-        throw doctorError;
-      }
-
-      // Transform doctors to match staff structure
-      const doctorsAsStaff = doctorData.map(doctor => ({
-        id: doctor.id,
-        name: doctor.name,
-        email: doctor.email || "",
-        phone: doctor.contact_number || "",
-        department: doctor.department,
-        designation: doctor.specialization, 
-        joining_date: doctor.created_at,
-        status: "active",
-        is_doctor: true // Flag to identify doctor entries
-      }));
-
-      // Combine both datasets
-      return [...staffMembers, ...doctorsAsStaff] as StaffOrDoctor[];
-    },
+    }
   });
 
-  // Fetch departments for filter
   const { data: departments } = useQuery({
     queryKey: ["departments"],
     queryFn: async () => {
-      // Fetch departments from staff table
       const { data: staffDepts, error: staffDeptError } = await supabase
         .from("staff")
         .select("department")
@@ -148,7 +140,6 @@ export function StaffList() {
 
       if (staffDeptError) throw staffDeptError;
 
-      // Fetch departments from doctors table
       const { data: doctorDepts, error: doctorDeptError } = await supabase
         .from("doctors")
         .select("department")
@@ -156,14 +147,12 @@ export function StaffList() {
 
       if (doctorDeptError) throw doctorDeptError;
 
-      // Combine unique departments from both tables
       const allDepartments = [...staffDepts, ...doctorDepts];
       const uniqueDepartments = [...new Set(allDepartments.map(item => item.department))];
-      return uniqueDepartments.filter(Boolean); // Filter out null/undefined
-    },
+      return uniqueDepartments.filter(Boolean);
+    }
   });
 
-  // Create new staff member
   const createStaffMutation = useMutation({
     mutationFn: async (data: any) => {
       const { error } = await supabase
@@ -192,10 +181,8 @@ export function StaffList() {
     }
   });
 
-  // Update staff
   const updateStaffMutation = useMutation({
     mutationFn: async (data: any) => {
-      // Check if this is a doctor (we shouldn't update doctor records from here)
       if (selectedStaff && 'is_doctor' in selectedStaff && selectedStaff.is_doctor) {
         toast.error("Doctor records should be updated from the Doctors page");
         return false;
@@ -227,10 +214,8 @@ export function StaffList() {
     }
   });
 
-  // Delete staff
   const deleteStaffMutation = useMutation({
     mutationFn: async () => {
-      // Check if this is a doctor (we shouldn't delete doctor records from here)
       if (selectedStaff && 'is_doctor' in selectedStaff && selectedStaff.is_doctor) {
         toast.error("Doctor records should be managed from the Doctors page");
         return false;
@@ -255,7 +240,6 @@ export function StaffList() {
     }
   });
 
-  // Create form
   const createForm = useForm({
     defaultValues: {
       name: "",
@@ -267,7 +251,6 @@ export function StaffList() {
     },
   });
 
-  // Edit form
   const editForm = useForm({
     defaultValues: {
       name: "",
@@ -279,7 +262,6 @@ export function StaffList() {
     },
   });
 
-  // Set edit form values when selectedStaff changes
   useEffect(() => {
     if (selectedStaff) {
       editForm.reset({
@@ -293,30 +275,25 @@ export function StaffList() {
     }
   }, [selectedStaff, editForm]);
 
-  // Filter staff
   const filteredStaff = staffData?.filter((staff) => {
     const nameMatch = staff.name.toLowerCase().includes(searchTerm.toLowerCase());
     const departmentMatch = !departmentFilter || staff.department === departmentFilter;
     return nameMatch && departmentMatch;
   });
 
-  // Handle create form submit
   const handleCreateSubmit = (data: any) => {
     createStaffMutation.mutate(data);
   };
 
-  // Handle edit form submit
   const handleEditSubmit = (data: any) => {
     updateStaffMutation.mutate(data);
   };
 
-  // Choose staff for edit
   const handleEditStaff = (staff: StaffOrDoctor) => {
     setSelectedStaff(staff);
     setIsEditDialogOpen(true);
   };
 
-  // Choose staff for delete
   const handleDeleteStaff = (staff: StaffOrDoctor) => {
     setSelectedStaff(staff);
     setIsDeleteDialogOpen(true);
@@ -467,7 +444,6 @@ export function StaffList() {
         </CardContent>
       </Card>
 
-      {/* Create Staff Dialog */}
       <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
@@ -584,7 +560,6 @@ export function StaffList() {
         </DialogContent>
       </Dialog>
       
-      {/* Edit Staff Dialog */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
@@ -653,7 +628,7 @@ export function StaffList() {
                   name="designation"
                   render={({ field }) => (
                     <FormItem className="flex-1">
-                      <FormLabel>Designation</FormLabel>
+                      <FormLabel>Job title</FormLabel>
                       <FormControl>
                         <Input placeholder="Job title" {...field} />
                       </FormControl>
@@ -707,7 +682,6 @@ export function StaffList() {
         </DialogContent>
       </Dialog>
       
-      {/* Delete Confirmation Dialog */}
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
