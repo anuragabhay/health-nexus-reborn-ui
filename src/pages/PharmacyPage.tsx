@@ -49,6 +49,7 @@ type InventoryItem = {
 export default function PharmacyPage() {
   const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [showRequests, setShowRequests] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -157,7 +158,6 @@ export default function PharmacyPage() {
         <TabsList className="mb-4">
           <TabsTrigger value="inventory">Inventory</TabsTrigger>
           <TabsTrigger value="prescriptions">Prescriptions</TabsTrigger>
-          <TabsTrigger value="requests">Requests</TabsTrigger>
         </TabsList>
 
         <TabsContent value="inventory" className="space-y-4">
@@ -171,18 +171,30 @@ export default function PharmacyPage() {
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
-            <Button onClick={() => setIsRequestDialogOpen(true)}>
-              <ShoppingCart className="mr-2 h-4 w-4" />
-              Request Medications
-            </Button>
+            <div className="flex gap-2">
+              <Button 
+                variant={showRequests ? "secondary" : "outline"} 
+                onClick={() => setShowRequests(!showRequests)}
+              >
+                {showRequests ? "View Inventory" : "View Requests"}
+              </Button>
+              <Button onClick={() => setIsRequestDialogOpen(true)}>
+                <ShoppingCart className="mr-2 h-4 w-4" />
+                Request Medications
+              </Button>
+            </div>
           </div>
           
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-lg">Pharmacy Inventory</CardTitle>
+              <CardTitle className="text-lg">
+                {showRequests ? "Medication Requests" : "Pharmacy Inventory"}
+              </CardTitle>
             </CardHeader>
             <CardContent>
-              {inventoryLoading ? (
+              {showRequests ? (
+                <PharmacyRequestsList />
+              ) : inventoryLoading ? (
                 <div className="text-center py-8">Loading inventory...</div>
               ) : filteredInventory && filteredInventory.length > 0 ? (
                 <Table>
@@ -234,17 +246,6 @@ export default function PharmacyPage() {
 
         <TabsContent value="prescriptions">
           <PrescriptionsList />
-        </TabsContent>
-
-        <TabsContent value="requests">
-          <Card>
-            <CardHeader>
-              <CardTitle>Medication Requests</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <PharmacyRequestsList />
-            </CardContent>
-          </Card>
         </TabsContent>
       </Tabs>
 

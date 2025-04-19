@@ -49,6 +49,21 @@ interface Staff {
   updated_at: string;
 }
 
+// Add a Doctor interface
+interface Doctor {
+  id: string;
+  name: string;
+  email: string | null;
+  department: string;
+  specialization: string;
+  contact_number: string | null;
+  experience: number | null;
+  is_doctor?: true;
+}
+
+// Combined type for display
+type StaffMember = Staff | (Doctor & { is_doctor: true });
+
 export default function StaffPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -66,37 +81,69 @@ export default function StaffPage() {
     },
   });
 
-  const { data: staff, isLoading: staffLoading, refetch } = useQuery({
-    queryKey: ["staff"],
+  const { data: staffMembers, isLoading: staffLoading, refetch } = useQuery({
+    queryKey: ["staff-combined"],
     queryFn: async () => {
-      const { data, error } = await supabase
+      // Fetch regular staff
+      const { data: staff, error: staffError } = await supabase
         .from("staff")
         .select("*")
         .order("name");
       
-      if (error) {
+      if (staffError) {
         toast.error("Failed to load staff");
-        throw error;
+        throw staffError;
       }
       
-      return data as Staff[];
+      // Fetch doctors
+      const { data: doctors, error: doctorsError } = await supabase
+        .from("doctors")
+        .select("*")
+        .order("name");
+      
+      if (doctorsError) {
+        toast.error("Failed to load doctors");
+        throw doctorsError;
+      }
+      
+      // Mark doctors with a special flag
+      const doctorsWithFlag = doctors.map(doctor => ({
+        ...doctor,
+        is_doctor: true as const,
+        status: "active", // Set a default status for doctors
+      }));
+      
+      // Combine both lists
+      return [...staff, ...doctorsWithFlag] as StaffMember[];
     },
   });
 
   const { data: departments } = useQuery({
-    queryKey: ["departments"],
+    queryKey: ["departments-combined"],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data: staffDepts, error: staffError } = await supabase
         .from("staff")
         .select("department")
         .order("department");
       
-      if (error) {
-        toast.error("Failed to load departments");
-        throw error;
+      if (staffError) {
+        toast.error("Failed to load staff departments");
+        throw staffError;
+      }
+
+      const { data: doctorDepts, error: doctorError } = await supabase
+        .from("doctors")
+        .select("department")
+        .order("department");
+      
+      if (doctorError) {
+        toast.error("Failed to load doctor departments");
+        throw doctorError;
       }
       
-      const uniqueDepartments = [...new Set(data.map(item => item.department))];
+      // Combine and get unique departments
+      const allDepartments = [...staffDepts, ...doctorDepts];
+      const uniqueDepartments = [...new Set(allDepartments.map(item => item.department))];
       return uniqueDepartments;
     },
   });
@@ -124,14 +171,14 @@ export default function StaffPage() {
       toast.success("Staff created successfully");
       setIsDialogOpen(false);
       form.reset();
-      queryClient.invalidateQueries({ queryKey: ["staff"] });
+      queryClient.invalidateQueries({ queryKey: ["staff-combined"] });
     },
     onError: (error) => {
       console.error("Error creating staff:", error);
     },
   });
 
-  const filteredStaff = staff?.filter((person) => {
+  const filteredStaff = staffMembers?.filter((person) => {
     const nameMatch = person.name.toLowerCase().includes(searchTerm.toLowerCase());
     const departmentMatch = !departmentFilter || person.department === departmentFilter;
     return nameMatch && departmentMatch;
@@ -139,6 +186,22 @@ export default function StaffPage() {
 
   const onSubmit = (data: any) => {
     createStaff.mutate(data);
+  };
+
+  // Helper function to get position title (designation or specialization)
+  const getPosition = (person: StaffMember) => {
+    if ('is_doctor' in person && person.is_doctor) {
+      return person.specialization;
+    }
+    return person.designation;
+  };
+  
+  // Helper function to get contact info
+  const getContact = (person: StaffMember) => {
+    if ('is_doctor' in person && person.is_doctor) {
+      return person.contact_number || '—';
+    }
+    return person.phone || '—';
   };
 
   return (
@@ -196,7 +259,7 @@ export default function StaffPage() {
                     <TableHead>Name</TableHead>
                     <TableHead>Email</TableHead>
                     <TableHead>Department</TableHead>
-                    <TableHead>Designation</TableHead>
+                    <TableHead>Position</TableHead>
                     <TableHead>Phone Number</TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
@@ -205,14 +268,20 @@ export default function StaffPage() {
                   {filteredStaff.map((person) => (
                     <TableRow key={person.id}>
                       <TableCell className="font-medium">{person.name}</TableCell>
-                      <TableCell>{person.email}</TableCell>
+                      <TableCell>{person.email || '—'}</TableCell>
                       <TableCell>{person.department}</TableCell>
-                      <TableCell>{person.designation}</TableCell>
-                      <TableCell>{person.phone || "—"}</TableCell>
+                      <TableCell>{getPosition(person)}</TableCell>
+                      <TableCell>{getContact(person)}</TableCell>
                       <TableCell>
-                        <Badge variant={person.status === 'active' ? 'default' : 'secondary'}>
-                          {person.status}
-                        </Badge>
+                        {'is_doctor' in person ? (
+                          <Badge variant="secondary" className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300">
+                            Doctor
+                          </Badge>
+                        ) : (
+                          <Badge variant={person.status === 'active' ? 'default' : 'secondary'}>
+                            {person.status}
+                          </Badge>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -370,4 +439,3 @@ export default function StaffPage() {
     </AppLayout>
   );
 }
-
