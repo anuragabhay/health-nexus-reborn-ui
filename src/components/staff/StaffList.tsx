@@ -61,7 +61,6 @@ interface Staff {
   user_id: string;
   created_at: string;
   updated_at: string;
-  is_doctor?: false;
 }
 
 interface Doctor {
@@ -110,19 +109,12 @@ export function StaffList() {
 
         if (doctorError) throw doctorError;
 
-        const doctorsAsStaff = doctorData.map(doctor => ({
-          id: doctor.id,
-          name: doctor.name,
-          email: doctor.email || "",
-          phone: doctor.contact_number || "",
-          department: doctor.department,
-          designation: doctor.specialization, 
-          joining_date: doctor.created_at,
-          status: "active",
-          is_doctor: true
-        }));
+        const doctorsAsStaff = doctorData?.map(doctor => ({
+          ...doctor,
+          is_doctor: true as const
+        })) || [];
 
-        return [...staffMembers, ...doctorsAsStaff];
+        return [...(staffMembers || []), ...doctorsAsStaff] as StaffOrDoctor[];
       } catch (err) {
         console.error("Error fetching staff:", err);
         throw err;

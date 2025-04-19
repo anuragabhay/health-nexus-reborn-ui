@@ -2,29 +2,15 @@
 import { useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PrescriptionsList } from "@/components/pharmacy/PrescriptionsList";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Search, ShoppingCart } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useForm } from "react-hook-form";
-import { 
-  Form,
-  FormControl,
-  FormField,
-  FormItem, 
-  FormLabel
-} from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
 import {
   Dialog,
   DialogContent,
@@ -41,8 +27,9 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
-import { toast } from "@/components/ui/use-toast";
+import { useToast } from "@/components/ui/use-toast";
 import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type InventoryItem = {
   id: string;
@@ -58,22 +45,10 @@ type InventoryItem = {
   supplier: string | null;
 };
 
-type PharmacyInventoryRequest = {
-  id: string;
-  item_id: string;
-  item_name: string;
-  quantity_requested: number;
-  status: string;
-  notes: string | null;
-  request_date: string;
-  approved_date: string | null;
-  fulfilled_date: string | null;
-};
-
 export default function PharmacyPage() {
-  const [activeTab, setActiveTab] = useState("inventory");
   const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const { data: inventory, isLoading: inventoryLoading } = useQuery({
@@ -86,73 +61,11 @@ export default function PharmacyPage() {
         .order("item_name");
       
       if (error) {
-        toast.error("Failed to load pharmacy inventory");
-        throw error;
-      }
-      
-      return data as InventoryItem[];
-    },
-  });
-
-  const { data: inventoryRequests, isLoading: requestsLoading } = useQuery({
-    queryKey: ["pharmacy-inventory-requests"],
-    queryFn: async () => {
-      try {
-        let result;
-        
-        try {
-          const { data, error } = await supabase.rpc('get_pharmacy_inventory_requests');
-          if (!error) {
-            result = data;
-          }
-        } catch (rpcError) {
-          console.log("RPC function not available, falling back to regular query");
-        }
-        
-        if (!result) {
-          const { data, error } = await supabase
-            .from("inventory_items")
-            .select("*")
-            .eq("category", "Medication")
-            .eq("status", "requested")
-            .order("item_name");
-          
-          if (error) throw error;
-          
-          result = data.map(item => ({
-            id: item.id,
-            item_id: item.id,
-            item_name: item.item_name,
-            quantity_requested: item.notes ? parseInt(item.notes.match(/Requested: (\d+)/)?.[1] || "0") : 0,
-            status: item.status,
-            notes: item.notes,
-            request_date: item.updated_at,
-            approved_date: null,
-            fulfilled_date: null,
-          }));
-        }
-        
-        return result as PharmacyInventoryRequest[];
-      } catch (error) {
-        console.error("Error with inventory requests:", error);
-        toast.error("Failed to load inventory requests");
-        return [] as PharmacyInventoryRequest[];
-      }
-    },
-  });
-
-  const { data: mainInventory, isLoading: mainInventoryLoading } = useQuery({
-    queryKey: ["main-inventory-medications"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("inventory_items")
-        .select("*")
-        .eq("category", "Medication")
-        .gt("quantity", 0)
-        .order("item_name");
-      
-      if (error) {
-        toast.error("Failed to load main inventory medications");
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Failed to load pharmacy inventory"
+        });
         throw error;
       }
       
@@ -211,8 +124,6 @@ export default function PharmacyPage() {
       });
       setIsRequestDialogOpen(false);
       requestForm.reset();
-      queryClient.invalidateQueries({ queryKey: ["pharmacy-inventory-requests"] });
-      queryClient.invalidateQueries({ queryKey: ["main-inventory-medications"] });
       queryClient.invalidateQueries({ queryKey: ["pharmacy-inventory"] });
     },
     onError: (error) => {
@@ -241,90 +152,77 @@ export default function PharmacyPage() {
         subtitle="Manage prescriptions and pharmacy inventory"
       />
 
-      <Tabs defaultValue={activeTab} className="w-full" value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid grid-cols-2 mb-4">
-          <TabsTrigger value="inventory">Inventory</TabsTrigger>
-          <TabsTrigger value="prescriptions">Prescriptions</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="inventory">
-          <div className="space-y-4">
-            <div className="flex justify-between items-center">
-              <div className="relative w-full max-w-sm">
-                <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search medications..."
-                  className="pl-8"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
-              </div>
-              <Button onClick={() => setIsRequestDialogOpen(true)}>
-                <ShoppingCart className="mr-2 h-4 w-4" />
-                Request Medications
-              </Button>
-            </div>
-            
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-lg">Pharmacy Inventory</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {inventoryLoading ? (
-                  <div className="text-center py-8">Loading inventory...</div>
-                ) : filteredInventory && filteredInventory.length > 0 ? (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Medication Name</TableHead>
-                        <TableHead>Unit</TableHead>
-                        <TableHead>Quantity</TableHead>
-                        <TableHead>Unit Cost</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Location</TableHead>
-                        <TableHead>Supplier</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredInventory.map((item) => (
-                        <TableRow key={item.id}>
-                          <TableCell className="font-medium">{item.item_name}</TableCell>
-                          <TableCell>{item.unit}</TableCell>
-                          <TableCell className={item.quantity <= (item.reorder_level || 10) ? "text-red-500 font-medium" : ""}>
-                            {item.quantity}
-                          </TableCell>
-                          <TableCell>₹{item.unit_cost || 0}</TableCell>
-                          <TableCell>
-                            <Badge
-                              className={
-                                item.status === "in-stock"
-                                  ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300"
-                                  : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300"
-                              }
-                            >
-                              {item.status}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>{item.location || "—"}</TableCell>
-                          <TableCell>{item.supplier || "—"}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                ) : (
-                  <div className="text-center py-8 text-muted-foreground">
-                    {searchTerm ? "No medications found matching your search" : "No medications found in pharmacy inventory"}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+      <div className="space-y-4">
+        <div className="flex justify-between items-center">
+          <div className="relative w-full max-w-sm">
+            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search medications..."
+              className="pl-8"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
           </div>
-        </TabsContent>
+          <Button onClick={() => setIsRequestDialogOpen(true)}>
+            <ShoppingCart className="mr-2 h-4 w-4" />
+            Request Medications
+          </Button>
+        </div>
         
-        <TabsContent value="prescriptions">
-          <PrescriptionsList />
-        </TabsContent>
-      </Tabs>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg">Pharmacy Inventory</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {inventoryLoading ? (
+              <div className="text-center py-8">Loading inventory...</div>
+            ) : filteredInventory && filteredInventory.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Medication Name</TableHead>
+                    <TableHead>Unit</TableHead>
+                    <TableHead>Quantity</TableHead>
+                    <TableHead>Unit Cost</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Location</TableHead>
+                    <TableHead>Supplier</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredInventory.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell className="font-medium">{item.item_name}</TableCell>
+                      <TableCell>{item.unit}</TableCell>
+                      <TableCell className={item.quantity <= (item.reorder_level || 10) ? "text-red-500 font-medium" : ""}>
+                        {item.quantity}
+                      </TableCell>
+                      <TableCell>₹{item.unit_cost || 0}</TableCell>
+                      <TableCell>
+                        <Badge
+                          className={
+                            item.status === "in-stock"
+                              ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300"
+                              : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300"
+                          }
+                        >
+                          {item.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{item.location || "—"}</TableCell>
+                      <TableCell>{item.supplier || "—"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                {searchTerm ? "No medications found matching your search" : "No medications found in pharmacy inventory"}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       <Dialog open={isRequestDialogOpen} onOpenChange={setIsRequestDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
@@ -349,7 +247,7 @@ export default function PharmacyPage() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {mainInventory?.map(item => (
+                        {inventory?.map(item => (
                           <SelectItem 
                             key={item.id} 
                             value={item.id || "default-item-id"}
@@ -357,7 +255,7 @@ export default function PharmacyPage() {
                             {item.item_name} ({item.quantity} available)
                           </SelectItem>
                         ))}
-                        {(!mainInventory || mainInventory.length === 0) && (
+                        {(!inventory || inventory.length === 0) && (
                           <SelectItem value="no-items-available">No medications available</SelectItem>
                         )}
                       </SelectContent>

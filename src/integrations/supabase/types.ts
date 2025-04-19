@@ -1354,7 +1354,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_pharmacy_inventory_requests: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          item_id: string
+          item_name: string
+          quantity_requested: number
+          status: string
+          notes: string
+          request_date: string
+          approved_date: string
+          fulfilled_date: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
