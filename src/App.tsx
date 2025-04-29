@@ -22,7 +22,6 @@ import BillingPage from "./pages/BillingPage";
 import FacilitiesPage from "./pages/FacilitiesPage";
 import ReportsPage from "./pages/ReportsPage";
 import SettingsPage from "./pages/SettingsPage";
-import MessagesPage from "./pages/MessagesPage";
 import SupportPage from "./pages/SupportPage";
 import HelpPage from "./pages/HelpPage";
 import NotFound from "./pages/NotFound";
@@ -53,7 +52,6 @@ const App = () => (
               <Route path="/facilities" element={<FacilitiesPage />} />
               <Route path="/reports" element={<ReportsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
-              <Route path="/messages" element={<MessagesPage />} />
               <Route path="/support" element={<SupportPage />} />
               <Route path="/help" element={<HelpPage />} />
               <Route path="*" element={<NotFound />} />

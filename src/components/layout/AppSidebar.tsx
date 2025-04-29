@@ -14,7 +14,6 @@ import {
   LifeBuoy,
   LogOut,
   Heart,
-  Mail,
   Package,
   UserRound,
 } from "lucide-react";
@@ -100,11 +99,6 @@ export function AppSidebar() {
   ];
   
   const utilityMenuItems = [
-    {
-      title: "Messages",
-      icon: Mail,
-      path: "/messages",
-    },
     {
       title: "Settings",
       icon: Settings,
