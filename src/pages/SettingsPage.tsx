@@ -73,6 +73,7 @@ interface UserProfile {
   user_id?: string;
 }
 
+// Fix the interface to avoid deep instantiation issues
 interface UserSettings {
   theme?: "light" | "dark" | "system";
   language?: string;
@@ -81,6 +82,11 @@ interface UserSettings {
     app: boolean;
     sms: boolean;
   };
+  // Adding other necessary fields to ensure completeness
+  id?: string;
+  user_id?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export default function SettingsPage() {
@@ -144,10 +150,10 @@ export default function SettingsPage() {
       }
 
       if (existingSettings) {
-        return existingSettings;
+        return existingSettings as UserSettings;
       }
 
-      const defaultSettings = {
+      const defaultSettings: UserSettings = {
         theme: "system",
         language: "en",
         notification_preferences: {
@@ -155,6 +161,7 @@ export default function SettingsPage() {
           app: true,
           sms: false,
         },
+        user_id: user.id
       };
 
       const { data: newSettings, error: createError } = await supabase
@@ -168,7 +175,7 @@ export default function SettingsPage() {
         throw createError;
       }
 
-      return newSettings;
+      return newSettings as UserSettings;
     } catch (error) {
       console.error("Error in fetchUserSettings:", error);
       throw error;

@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -54,9 +55,15 @@ interface Doctor extends BaseStaffMember {
   contact_number: string | null;
   experience: number | null;
   is_doctor: true;
+  status: string; // Add status to Doctor interface
 }
 
 type StaffMember = Staff | Doctor;
+
+// Type guard to check if a staff member is a doctor
+function isDoctor(person: StaffMember): person is Doctor {
+  return 'is_doctor' in person && person.is_doctor === true;
+}
 
 export default function StaffPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -101,7 +108,7 @@ export default function StaffPage() {
       const doctorsWithFlag = doctors.map(doctor => ({
         ...doctor,
         is_doctor: true as const,
-        status: "active",
+        status: "active", // Add status for doctors
       }));
       
       return [...staff, ...doctorsWithFlag] as StaffMember[];
@@ -178,15 +185,11 @@ export default function StaffPage() {
   };
 
   const getPosition = (person: StaffMember) => {
-    return 'is_doctor' in person && person.is_doctor 
-      ? person.specialization 
-      : person.designation;
+    return isDoctor(person) ? person.specialization : person.designation;
   };
   
   const getContact = (person: StaffMember) => {
-    return 'is_doctor' in person && person.is_doctor 
-      ? person.contact_number || '—' 
-      : person.phone || '—';
+    return isDoctor(person) ? person.contact_number || '—' : person.phone || '—';
   };
 
   return (
@@ -208,7 +211,7 @@ export default function StaffPage() {
           <div className="space-y-4">
             <div className="flex items-center space-x-2">
               <div className="relative flex-1">
-                <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input 
                   placeholder="Search staff..." 
                   className="pl-8" 
@@ -258,7 +261,7 @@ export default function StaffPage() {
                       <TableCell>{getPosition(person)}</TableCell>
                       <TableCell>{getContact(person)}</TableCell>
                       <TableCell>
-                        {'is_doctor' in person && person.is_doctor ? (
+                        {isDoctor(person) ? (
                           <Badge variant="secondary" className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300">
                             Doctor
                           </Badge>
